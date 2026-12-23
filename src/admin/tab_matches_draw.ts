@@ -27,7 +27,7 @@ export async function renderAdminMatchesDrawTab(rt: AdminTabRuntime): Promise<vo
         </p>
       </div>
       <div class="draw-banner-actions">
-        <a href="#/draw" class="draw-launch-btn">📺 Начать прямую трансляцию жеребьёвки →</a>
+        <a href="/draw" class="draw-launch-btn">📺 Начать прямую трансляцию жеребьёвки →</a>
       </div>
     </div>
 
@@ -499,7 +499,7 @@ export async function renderAdminMatchesDrawTab(rt: AdminTabRuntime): Promise<vo
         </p>
       </div>
       <div class="draw-banner-actions">
-        <a href="#/draw" class="draw-launch-btn">📺 Открыть прямой эфир жеребьёвки →</a>
+        <a href="/draw" class="draw-launch-btn">📺 Открыть прямой эфир жеребьёвки →</a>
       </div>
     </div>
 
@@ -536,7 +536,7 @@ export async function renderAdminMatchesDrawTab(rt: AdminTabRuntime): Promise<vo
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-          <a href="#/draw" class="btn" style="display:block;text-align:center;background:#1b5c3f;color:#fff;font-weight:700">Провести жеребьёвку РПЛ →</a>
+          <a href="/draw" class="btn" style="display:block;text-align:center;background:#1b5c3f;color:#fff;font-weight:700">Провести жеребьёвку РПЛ →</a>
           <button class="btn alt sm" data-del-groups="cup_rpl" style="color:#b91c1c;border-color:#fca5a5" ${!hasRplGroups ? 'disabled' : ''}>🗑️ Удалить группы Пути РПЛ</button>
         </div>
       </div>
@@ -551,7 +551,7 @@ export async function renderAdminMatchesDrawTab(rt: AdminTabRuntime): Promise<vo
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-          <a href="#/draw" class="btn" style="display:block;text-align:center;background:#0d7b51;color:#fff;font-weight:700">Жеребьёвка 1-го раунда →</a>
+          <a href="/draw" class="btn" style="display:block;text-align:center;background:#0d7b51;color:#fff;font-weight:700">Жеребьёвка 1-го раунда →</a>
           <button class="btn alt sm" data-del-groups="cup_regions" style="color:#b91c1c;border-color:#fca5a5" ${!hasRegionsPairs ? 'disabled' : ''}>🗑️ Удалить пары 1-го раунда</button>
         </div>
       </div>
@@ -621,7 +621,7 @@ export async function renderAdminMatchesDrawTab(rt: AdminTabRuntime): Promise<vo
         ${g.rows.map((r: any) => `<tr><td>${r.pos}</td><td class="l"><div class="t-cell">${logo(r.logo)} ${__cliCtx.e(r.name)}</div></td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}–${r.ga}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td><td>${__cliCtx.e(r.form)}</td></tr>`).join('')}
         </tbody></table></div>
         <details style="margin-top:10px"><summary class="small" style="cursor:pointer">Матчи группы (${g.games.length})</summary>
-          ${g.games.length ? g.games.map((m: any) => `<div class="row sp" style="padding:5px 0;border-bottom:1px solid var(--line)"><span class="small muted" style="min-width:120px">${__cliCtx.fmtD(m.date)} ${m.time || ''} · тур ${m.round}</span><span style="flex:1"><a href="#/match/${m.id}">${__cliCtx.e(m.homeName)} — ${__cliCtx.e(m.awayName)}</a></span><b>${m.status === 'done' ? m.hg + ' : ' + m.ag : '—'}</b></div>`).join('') : '<div class="empty">В календаре РПЛ пока нет очных матчей этой группы.</div>'}
+          ${g.games.length ? g.games.map((m: any) => `<div class="row sp" style="padding:5px 0;border-bottom:1px solid var(--line)"><span class="small muted" style="min-width:120px">${__cliCtx.fmtD(m.date)} ${m.time || ''} · тур ${m.round}</span><span style="flex:1"><a href="/match/${m.id}">${__cliCtx.e(m.homeName)} — ${__cliCtx.e(m.awayName)}</a></span><b>${m.status === 'done' ? m.hg + ' : ' + m.ag : '—'}</b></div>`).join('') : '<div class="empty">В календаре РПЛ пока нет очных матчей этой группы.</div>'}
         </details></div>`).join(''));
   }
   else if (__cliCtx.AT === 'derbies') {

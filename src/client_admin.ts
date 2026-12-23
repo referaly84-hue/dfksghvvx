@@ -1,4 +1,5 @@
 import { insertSafeHtml, setHtml } from "./safe_dom.ts";
+import { navigateApp } from "./router_utils.ts";
 import { createAdminModals } from './admin/admin_shared.ts';
 import { renderAdminMatchesDrawTab } from './admin/tab_matches_draw.ts';
 import { renderAdminClubsCommunityTab } from './admin/tab_clubs_community.ts';
@@ -12,7 +13,7 @@ export function registerClientAdmin(__cliCtx: any) {
   });
 
   async function pgAdmin(app: any) {
-    if (__cliCtx.S.me?.role !== 'admin') return (location.hash = '#/login');
+    if (__cliCtx.S.me?.role !== 'admin') return navigateApp('/login');
     const rSeq = __cliCtx.ROUTE_SEQ;
     const renderSeq = ++__cliCtx.ADMIN_RENDER_SEQ;
     const ov = await __cliCtx.api('/admin/overview');

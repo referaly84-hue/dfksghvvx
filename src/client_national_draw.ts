@@ -1,4 +1,5 @@
 import { setHtml } from "./safe_dom.ts";
+import { getAppPathname, isAppRoutePrefix, navigateApp } from "./router_utils.ts";
 export function registerClientNationalDraw(__cliCtx: any) {
   Object.defineProperties(__cliCtx, {
     DRAW_CTX: { enumerable: true, configurable: true, get: () => DRAW_CTX },
@@ -185,7 +186,7 @@ async function pgNational(app: any, subTeam?: any) {
         </div>
         <div class="row" style="gap:8px;align-items:center">
           ${stTag}
-          ${m.fixtureId ? `<a class="btn alt sm" href="#/match/${__cliCtx.e(m.fixtureId)}">${st === 'live' ? 'Смотреть' : (st === 'done' ? 'Обзор' : 'Матч')}</a>` : ''}
+          ${m.fixtureId ? `<a class="btn alt sm" href="/match/${__cliCtx.e(m.fixtureId)}">${st === 'live' ? 'Смотреть' : (st === 'done' ? 'Обзор' : 'Матч')}</a>` : ''}
           ${canEdit ? `<button class="btn alt sm" data-nt-del-match="${m.id}" title="Удалить матч" style="color:#ef4444;border-color:rgba(239,68,68,0.3)">✕</button>` : ''}
         </div>
       </div>`;
@@ -407,8 +408,8 @@ async function pgNational(app: any, subTeam?: any) {
     __cliCtx.NT_VIEW_STAGE = null;
     __cliCtx.NT_POS_QUOTA_STAGE = null;
     __cliCtx.NT_ADD_QUERY = '';
-    const targetHash = next === 'u21' ? '#/national/u21' : '#/national';
-    if (location.hash !== targetHash) history.replaceState(null, '', targetHash);
+    const targetPath = next === 'u21' ? '/national/u21' : '/national';
+    if (getAppPathname() !== targetPath) navigateApp(targetPath, { replace: true, silent: true });
     pgNational(app);
   });
   app.querySelectorAll('[data-nt-tab]').forEach((b: any) => b.onclick = () => { __cliCtx.NT_TAB = b.dataset.ntTab; pgNational(app); });
@@ -629,7 +630,7 @@ function formatDrawViewersWord(n: any) {
 function startDrawViewersTicker() {
   if (DRAW_CTX.viewersTicker) clearInterval(DRAW_CTX.viewersTicker);
   const pollPresence = async () => {
-    if (!location.hash.startsWith('#/draw')) {
+    if (!isAppRoutePrefix('/draw')) {
       if (DRAW_CTX.viewersTicker) {
         clearInterval(DRAW_CTX.viewersTicker);
         DRAW_CTX.viewersTicker = null;
@@ -994,7 +995,7 @@ async function loadDrawAiScript(phase: any, tourn: any, force: any = false) {
 
   loadingMap[targetTourn] = true;
   const appEl = __cliCtx.$('#app');
-  if (appEl && location.hash.startsWith('#/draw') && DRAW_CTX.tourn === targetTourn) {
+  if (appEl && isAppRoutePrefix('/draw') && DRAW_CTX.tourn === targetTourn) {
     if ((!isPost && DRAW_CTX.stage === 'warmup') || (isPost && DRAW_CTX.stage === 'postdraw')) {
       renderDrawPage(appEl);
     }
@@ -1028,7 +1029,7 @@ async function loadDrawAiScript(phase: any, tourn: any, force: any = false) {
   } finally {
     loadingMap[targetTourn] = false;
     const curApp = __cliCtx.$('#app');
-    if (curApp && location.hash.startsWith('#/draw') && DRAW_CTX.tourn === targetTourn) {
+    if (curApp && isAppRoutePrefix('/draw') && DRAW_CTX.tourn === targetTourn) {
       if (!isPost && DRAW_CTX.stage === 'warmup') {
         const list = getTournamentDialogues(targetTourn);
         if (DRAW_CTX.warmupStep === 0 && list[0]) speakCommentator(list[0].text);
@@ -1148,15 +1149,15 @@ function renderDrawStandby(app: any) {
     </div>
 
     <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
-      <a href="#/" class="btn" style="background:#1b5c3f;color:#fff;font-weight:700">← На главную</a>
-      <a href="#/table/rpl" class="btn alt">📊 Турнирные таблицы</a>
-      <a href="#/fixtures/rpl" class="btn alt">📅 Расписание матчей</a>
+      <a href="/" class="btn" style="background:#1b5c3f;color:#fff;font-weight:700">← На главную</a>
+      <a href="/table/rpl" class="btn alt">📊 Турнирные таблицы</a>
+      <a href="/fixtures/rpl" class="btn alt">📅 Расписание матчей</a>
     </div>
   </div>`);
 
   let standbyInflight = false;
   const standbyTimer = setInterval(async () => {
-    if (!location.hash.startsWith('#/draw')) {
+    if (!isAppRoutePrefix('/draw')) {
       clearInterval(standbyTimer);
       return;
     }
@@ -1218,7 +1219,7 @@ function renderAdminDrawLaunch(app: any) {
         🔴 Запустить прямой ТВ-эфир жеребьёвки
       </button>
 
-      <a href="#/admin" class="btn alt">← Вернуться в админку</a>
+      <a href="/admin" class="btn alt">← Вернуться в админку</a>
     </div>
 
     <div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
@@ -1822,7 +1823,7 @@ function startWarmupAuto(app: any, dialogues: any) {
   if (DRAW_CTX.warmupTimer) clearInterval(DRAW_CTX.warmupTimer);
   DRAW_CTX.warmupTimer = setInterval(() => {
     const liveList = getTournamentDialogues(DRAW_CTX.tourn);
-    if (!location.hash.startsWith('#/draw') || DRAW_CTX.stage !== 'warmup') {
+    if (!isAppRoutePrefix('/draw') || DRAW_CTX.stage !== 'warmup') {
       clearInterval(DRAW_CTX.warmupTimer);
       DRAW_CTX.warmupTimer = null;
       return;
@@ -2520,7 +2521,7 @@ function startAutoDraw(app: any) {
   const delay = DRAW_CTX.speed === 1 ? 3800 : DRAW_CTX.speed === 2 ? 2200 : 800;
 
   DRAW_CTX.timer = setInterval(async () => {
-    if (!location.hash.startsWith('#/draw') || DRAW_CTX.stage !== 'draw') {
+    if (!isAppRoutePrefix('/draw') || DRAW_CTX.stage !== 'draw') {
       clearInterval(DRAW_CTX.timer);
       DRAW_CTX.timer = null;
       return;
@@ -2671,7 +2672,7 @@ async function stepDraw(app: any) {
     loadDrawAiScript('postdraw', DRAW_CTX.tourn, true);
     if (!DRAW_CTX.auto) {
       setTimeout(() => {
-        if (location.hash.startsWith('#/draw') && DRAW_CTX.stage === 'draw' && DRAW_CTX.step >= DRAW_CTX.maxSteps) {
+        if (isAppRoutePrefix('/draw') && DRAW_CTX.stage === 'draw' && DRAW_CTX.step >= DRAW_CTX.maxSteps) {
           startPostdrawFromLottery(app);
         }
       }, 2500);
@@ -2989,7 +2990,7 @@ function startPostdrawAuto(app: any, dialogues?: any) {
   if (DRAW_CTX.postdrawTimer) clearInterval(DRAW_CTX.postdrawTimer);
   DRAW_CTX.postdrawTimer = setInterval(() => {
     const liveList = getPostdrawDialogues(DRAW_CTX.tourn);
-    if (!location.hash.startsWith('#/draw') || DRAW_CTX.stage !== 'postdraw') {
+    if (!isAppRoutePrefix('/draw') || DRAW_CTX.stage !== 'postdraw') {
       clearInterval(DRAW_CTX.postdrawTimer);
       DRAW_CTX.postdrawTimer = null;
       return;
@@ -3028,7 +3029,7 @@ async function applyDrawResults(app: any) {
             Сформированы все 4 группы. В календарь внесено <b>${res.count || 48} матчей</b> группового этапа с судейскими бригадами и стадионами.
           </p>
           <div class="row" style="justify-content:center;gap:10px">
-            <a href="#/fixtures/cup" class="btn" style="background:#1b5c3f;color:#fff;font-weight:700">📅 Открыть матчи Кубка России</a>
+            <a href="/fixtures/cup" class="btn" style="background:#1b5c3f;color:#fff;font-weight:700">📅 Открыть матчи Кубка России</a>
             <button class="btn alt" data-remove-modal>Закрыть</button>
           </div>
         </div>
@@ -3046,7 +3047,7 @@ async function applyDrawResults(app: any) {
             Медиакоманды узнали своих соперников из Второй лиги. Все матчи добавлены в официальную сетку Кубка.
           </p>
           <div class="row" style="justify-content:center;gap:10px">
-            <a href="#/fixtures/cup" class="btn" style="background:#1b5c3f;color:#fff;font-weight:700">📅 Открыть сетку Кубка</a>
+            <a href="/fixtures/cup" class="btn" style="background:#1b5c3f;color:#fff;font-weight:700">📅 Открыть сетку Кубка</a>
             <button class="btn alt" data-remove-modal>Закрыть</button>
           </div>
         </div>

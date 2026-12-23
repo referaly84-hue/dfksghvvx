@@ -399,7 +399,7 @@ export function registerGrowthSeoRoutes(h: GrowthRouteHelpers) {
           <h1>Какой футбольный симулятор выбрать: честное сравнение</h1>
           <p>Сравнили VRPL (сезон ${escHtml(season)}, ${comps.length} турниров, ${teams.length} клубов) с популярными альтернативами — чтобы вы сразу понимали плюсы и ограничения каждого формата.</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/">Попробовать бесплатно</a>
+            <a class="btn btn-gold" href="/">Попробовать бесплатно</a>
             <a class="btn btn-dark-alt" href="${escHtml(h.tgBotUrl)}" rel="noopener noreferrer">Открыть в Telegram</a>
           </div>
         </section>
@@ -493,7 +493,7 @@ export function registerGrowthSeoRoutes(h: GrowthRouteHelpers) {
           <p>Откройте бота <b>${escHtml(h.tgBotHandle)}</b> — ваш профиль подтянется автоматически. Внутри сразу доступны ${comps.length} турниров, ${teams.length} клубов, ${stadiums.length} стадионов, прогнозы на тур и поминутные LIVE-эфиры сезона ${escHtml(season)}.</p>
           <div class="seo-hero-actions">
             <a class="btn btn-gold" href="${escHtml(h.tgBotUrl)}" rel="noopener noreferrer">Запустить ${escHtml(h.tgBotHandle)}</a>
-            <a class="btn btn-dark-alt" href="/#/">Открыть в браузере</a>
+            <a class="btn btn-dark-alt" href="/">Открыть в браузере</a>
           </div>
         </section>
 

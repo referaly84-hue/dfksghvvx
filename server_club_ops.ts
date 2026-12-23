@@ -1338,7 +1338,7 @@ __srvCtx.app.get("/api/club", __srvCtx.needClub, async (req, res) => {
     toName: __srvCtx.tn(x.to) || x.toName
   }));
   const isAdmin = req.me?.role === "admin";
-  if (!isAdmin && req.me?.role === "club" && (req.headers["x-tg-id"] || req.headers["x-tg-name"] || req.headers["x-tg-username"])) {
+  if (!isAdmin && req.me?.role === "club" && (req.headers["x-tg-init-data"] || req.body?.tgInitData || req.body?.initData)) {
     __srvCtx.linkTelegramToClub(__srvCtx.getAdsCtx(), req.tid, req);
   }
   if (pruneUnavailableFromSavedLineups(req.tid)) __srvCtx.save("lineups");

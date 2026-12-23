@@ -1471,7 +1471,12 @@ export function resolveActor(req: any): {
   teamId: string | null;
   clientId: string;
 } {
-  const cid = cleanClientId(req.headers?.['x-client-id'] || req.body?.clientId || req.query?.clientId);
+  const verifiedTgId = req?.__verifiedTgAuth?.verified && req.__verifiedTgAuth.tgId
+    ? String(req.__verifiedTgAuth.tgId).replace(/[^0-9]/g, '').slice(0, 32)
+    : '';
+  const rawCid = cleanClientId(req.headers?.['x-client-id'] || req.body?.clientId || req.query?.clientId);
+  const safeRawCid = rawCid.startsWith('tg_') ? 'anon' : rawCid;
+  const cid = verifiedTgId ? `tg_${verifiedTgId}` : safeRawCid;
   if (req.me?.role === 'club' && req.me.teamId) {
     const qTid = String(req.tid || req.body?.teamId || req.query?.teamId || '').trim();
     if (qTid && qTid !== req.me.teamId && typeof req.canManageTeam === 'function' && req.canManageTeam(qTid)) {
@@ -1688,12 +1693,12 @@ export function buildSponsorSummary(ctx: AdServerContext, teamId: string) {
 export function verifyAndParseTelegramAuth(
   db: any,
   initData: string | undefined,
-  fallbackUser: any,
+  _fallbackUser?: any,
   headers?: any,
   botTokenOverride?: string
 ): {
-  ok: boolean;
-  verified: boolean;
+  ok: true;
+  verified: true;
   tgId: string;
   displayName: string;
   username: string;
@@ -1707,55 +1712,53 @@ export function verifyAndParseTelegramAuth(
     db?.settings?.tgToken ||
     ''
   ).trim();
+  if (!botToken) return null;
+
+  const rawInitData =
+    typeof initData === 'string' && initData.trim()
+      ? initData.trim()
+      : typeof headers?.['x-tg-init-data'] === 'string'
+        ? headers['x-tg-init-data'].trim()
+        : '';
+  if (!rawInitData || !rawInitData.includes('user=') || !rawInitData.includes('hash=')) {
+    return null;
+  }
+
   let parsedUser: any = null;
-  let verified = false;
+  try {
+    const params = new URLSearchParams(rawInitData);
+    const userJson = params.get('user');
+    const hash = params.get('hash');
+    const authDateRaw = params.get('auth_date');
+    if (!userJson || !hash || !authDateRaw) return null;
 
-  if (initData && typeof initData === 'string' && initData.includes('user=')) {
-    try {
-      const params = new URLSearchParams(initData);
-      const userJson = params.get('user');
-      const hash = params.get('hash');
-      if (userJson) parsedUser = JSON.parse(userJson);
-      if (botToken && hash) {
-        const entries: string[] = [];
-        params.forEach((v, k) => {
-          if (k !== 'hash') entries.push(`${k}=${v}`);
-        });
-        entries.sort();
-        const dataCheckString = entries.join('\n');
-        const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
-        const calcHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
-        const providedHash = String(hash).trim().toLowerCase();
-        const authDateSec = Number(params.get('auth_date') || 0);
-        const freshEnough = !authDateSec || (Number.isFinite(authDateSec) && Math.abs(Date.now() / 1000 - authDateSec) <= 86400);
-        if (
-          freshEnough &&
-          providedHash.length === calcHash.length &&
-          /^[a-f0-9]+$/.test(providedHash) &&
-          crypto.timingSafeEqual(Buffer.from(providedHash, 'hex'), Buffer.from(calcHash, 'hex'))
-        ) {
-          verified = true;
-        }
-      }
-    } catch {
-      parsedUser = null;
+    const authDateSec = Number(authDateRaw);
+    if (!Number.isFinite(authDateSec) || authDateSec <= 0) return null;
+    if (Math.abs(Date.now() / 1000 - authDateSec) > 86400) return null;
+
+    const entries: string[] = [];
+    params.forEach((v, k) => {
+      if (k !== 'hash') entries.push(`${k}=${v}`);
+    });
+    entries.sort();
+    const dataCheckString = entries.join('\n');
+    const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+    const calcHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+    const providedHash = String(hash).trim().toLowerCase();
+    if (
+      providedHash.length !== calcHash.length ||
+      !/^[a-f0-9]+$/.test(providedHash) ||
+      !crypto.timingSafeEqual(Buffer.from(providedHash, 'hex'), Buffer.from(calcHash, 'hex'))
+    ) {
+      return null;
     }
+
+    parsedUser = JSON.parse(userJson);
+  } catch {
+    return null;
   }
 
-  if (!parsedUser && fallbackUser && typeof fallbackUser === 'object' && fallbackUser.id) {
-    parsedUser = fallbackUser;
-  }
-
-  if (!parsedUser && headers?.['x-tg-id']) {
-    parsedUser = {
-      id: headers['x-tg-id'],
-      first_name: decodeHeaderTxt(headers['x-tg-name']),
-      username: decodeHeaderTxt(headers['x-tg-username']),
-      photo_url: decodeHeaderTxt(headers['x-tg-photo']),
-    };
-  }
-
-  if (!parsedUser || !parsedUser.id) return null;
+  if (!parsedUser || typeof parsedUser !== 'object' || !parsedUser.id) return null;
   const tgId = String(parsedUser.id).replace(/[^0-9]/g, '').slice(0, 32);
   if (!tgId) return null;
 
@@ -1766,17 +1769,7 @@ export function verifyAndParseTelegramAuth(
   const rawPhoto = String(parsedUser.photo_url || '').trim();
   const photoUrl = /^https?:\/\//i.test(rawPhoto) ? rawPhoto.slice(0, 500) : '';
 
-  return { ok: true, verified, tgId, displayName: fullName.slice(0, 60), username, photoUrl };
-}
-
-function decodeHeaderTxt(raw: any): string {
-  if (!raw) return '';
-  const s = String(raw);
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
+  return { ok: true, verified: true, tgId, displayName: fullName.slice(0, 60), username, photoUrl };
 }
 
 export function extractTgHintsFromReq(ctx: AdServerContext, req: any): {
@@ -1786,25 +1779,27 @@ export function extractTgHintsFromReq(ctx: AdServerContext, req: any): {
   photo?: string;
 } {
   const db = ctx.getDb();
-  const tgParsed = verifyAndParseTelegramAuth(db, req.body?.tgInitData, req.body?.tgUser, req.headers, ctx.getTgBotToken?.());
-  if (tgParsed) {
-    return {
-      tgId: tgParsed.tgId,
-      username: tgParsed.username,
-      name: tgParsed.displayName,
-      photo: tgParsed.photoUrl,
-    };
+  const cached = req?.__verifiedTgAuth;
+  const tgParsed = cached !== undefined
+    ? cached
+    : verifyAndParseTelegramAuth(
+        db,
+        req.body?.tgInitData || req.body?.initData,
+        undefined,
+        req.headers,
+        ctx.getTgBotToken?.()
+      );
+  if (req && cached === undefined) {
+    req.__verifiedTgAuth = tgParsed || null;
   }
-  const hName = ctx.cleanTxt(decodeHeaderTxt(req.headers?.['x-tg-name']), 60);
-  const hPhoto = String(req.headers?.['x-tg-photo'] || '').trim();
-  const cid = cleanClientId(req.headers?.['x-client-id']);
-  const tgIdFromCid = cid.startsWith('tg_') ? cid.slice(3) : '';
-  const stored = tgIdFromCid ? db.telegramUsers?.[`tg_${tgIdFromCid}`] : null;
+  if (!tgParsed || !tgParsed.verified) {
+    return {};
+  }
   return {
-    tgId: tgIdFromCid || stored?.tgId || undefined,
-    username: stored?.username || undefined,
-    name: hName || stored?.displayName || undefined,
-    photo: /^https?:\/\//i.test(hPhoto) ? hPhoto : stored?.photoUrl || undefined,
+    tgId: tgParsed.tgId,
+    username: tgParsed.username,
+    name: tgParsed.displayName,
+    photo: tgParsed.photoUrl,
   };
 }
 

@@ -776,7 +776,7 @@ async function renderClubCommunityTab(
             <div style="font-size:11px;letter-spacing:.4px;color:#f0c419;font-weight:700">Работа с обществом вне поля</div>
             <h2 style="margin:4px 0 6px;color:#fff;font-size:20px;text-wrap:balance">${saEsc(hub.teamName)} · Общество и репутация клуба</h2>
             <div style="margin-top:11px;display:flex;gap:8px;flex-wrap:wrap">
-              <a href="#/leaders/peoples" class="btn sm" style="background:#f0c419;color:#0d2f21;font-weight:800;text-decoration:none;white-space:nowrap">Таблица Народного рейтинга</a>
+              <a href="/leaders/peoples" class="btn sm" style="background:#f0c419;color:#0d2f21;font-weight:800;text-decoration:none;white-space:nowrap">Таблица Народного рейтинга</a>
             </div>
           </div>
           <div class="sa-hero-kpis">
@@ -3043,7 +3043,7 @@ async function renderClubStadiumTab(
                 return `
                   <tr>
                     <td class="l">
-                      <a href="#/match/${saEsc(r.fixtureId)}"><b>${saEsc(r.homeName)} — ${saEsc(r.awayName)}</b></a>
+                      <a href="/match/${saEsc(r.fixtureId)}"><b>${saEsc(r.homeName)} — ${saEsc(r.awayName)}</b></a>
                       <div class="small muted">${saEsc(r.compName)}${r.date ? ` · ${fmtD ? fmtD(r.date) : saEsc(r.date)}` : ""}</div>
                     </td>
                     <td class="stx-num"><b>${saEsc(r.score)}</b></td>
@@ -3269,7 +3269,7 @@ async function renderPeoplesRatingPanel(container: HTMLElement, opts?: PeoplesRa
                 <tr data-pr-row="${saEsc(r.teamId)}" style="cursor:pointer">
                   <td class="pos sa-num">${idx + 1}</td>
                   <td class="l">
-                    <a href="#/team/${saEsc(r.teamId)}" class="t-cell" style="text-decoration:none;color:inherit" data-stop-prop>
+                    <a href="/team/${saEsc(r.teamId)}" class="t-cell" style="text-decoration:none;color:inherit" data-stop-prop>
                       ${r.logo ? `<img class="t-logo" src="${saEsc(r.logo)}" alt=""/>` : ""}
                       <b>${saEsc(r.teamName)}</b>
                     </a>
@@ -3310,7 +3310,7 @@ async function renderPeoplesRatingPanel(container: HTMLElement, opts?: PeoplesRa
                         <div class="small" style="color:#0d2f21;font-weight:700">
                           Последние события клуба вне поля (${logs.length})
                         </div>
-                        <a href="#/team/${saEsc(r.teamId)}" class="small" style="font-weight:700;color:#15803d">Открыть профиль клуба →</a>
+                        <a href="/team/${saEsc(r.teamId)}" class="small" style="font-weight:700;color:#15803d">Открыть профиль клуба →</a>
                       </div>
                       ${logs.length ? `
                         <div style="display:flex;flex-direction:column;gap:6px">

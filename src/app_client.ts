@@ -10,6 +10,16 @@ import {
 import { registerClientModals } from './client_modals.ts';
 import { registerClientCupFixtures } from './client_cup_fixtures.ts';
 import { registerClientTeamStats } from './client_team_stats.ts';
+import {
+  getAppRoute,
+  getAppPathname,
+  isAppRoutePrefix,
+  isSsrOnlyPath,
+  navigateApp,
+  normalizeAppPath,
+  syncHeadMetaForRoute,
+  upgradeLegacyHashUrl,
+} from './router_utils.ts';
 
 const __cliCtx: any = {};
   Object.defineProperties(__cliCtx, {
@@ -478,19 +488,15 @@ async function api(p: any, body?: any) {
   };
   if (!headers['X-Client-Id']) {
     try {
-      const tgU = window.Telegram?.WebApp?.initDataUnsafe?.user;
-      const tgCached = window.__TG_USER__;
-      const tid = tgU?.id || tgCached?.tgId;
-      let cid = tid ? ('tg_' + tid) : (localStorage.getItem('rpl_client_uid') || '');
+      const wa = window.Telegram?.WebApp;
+      const tgInitData = typeof wa?.initData === 'string' ? wa.initData.trim() : '';
+      const verifiedTgId = window.__TG_USER__?.verified ? window.__TG_USER__?.tgId : '';
+      let cid = verifiedTgId ? ('tg_' + verifiedTgId) : (localStorage.getItem('rpl_client_uid') || '');
       if (!cid) { cid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('rpl_client_uid', cid); }
       headers['X-Client-Id'] = cid;
-      if (tid) headers['X-Tg-Id'] = String(tid);
-      const tName = tgU ? ([tgU.first_name, tgU.last_name].filter(Boolean).join(' ').trim() || (tgU.username ? '@' + tgU.username : '')) : (tgCached?.displayName || '');
-      const tUser = tgU?.username || tgCached?.username || '';
-      const tPhoto = tgU?.photo_url || tgCached?.photoUrl || '';
-      if (tName) headers['X-Tg-Name'] = encodeURIComponent(tName);
-      if (tUser) headers['X-Tg-Username'] = encodeURIComponent(tUser);
-      if (tPhoto) headers['X-Tg-Photo'] = tPhoto;
+      if (tgInitData && tgInitData.includes('hash=') && tgInitData.length <= 8000 && /^[\x20-\x7E]+$/.test(tgInitData)) {
+        headers['X-Tg-Init-Data'] = tgInitData;
+      }
     } catch {}
   }
   if (isLogout) {
@@ -1024,8 +1030,8 @@ function ensureCornerTimerEl() {
         } else {
           __cliCtx.CT = 'matches';
         }
-        if (location.hash.startsWith('#/club')) { ensureClientClub().then(() => __cliCtx.pgClub($('#app'))).catch(() => {}); }
-        else location.hash = '#/club';
+        if (isAppRoutePrefix('/club')) { ensureClientClub().then(() => __cliCtx.pgClub($('#app'))).catch(() => {}); }
+        else navigateApp('/club');
       }
     });
     document.body.appendChild(el);
@@ -1284,18 +1290,18 @@ async function boot() {
   } catch {}
 
   try {
+    upgradeLegacyHashUrl();
     const wa = window.Telegram?.WebApp;
-    const tgUser = wa?.initDataUnsafe?.user;
-    if (tgUser?.id || (wa?.initData && wa.initData.includes('user='))) {
+    const rawInitData = typeof wa?.initData === 'string' ? wa.initData.trim() : '';
+    if (rawInitData && rawInitData.includes('user=') && rawInitData.includes('hash=')) {
       const authRes = await Promise.race([
         api('/auth/telegram', {
-          initData: wa?.initData || '',
-          user: tgUser || null
+          initData: rawInitData
         }),
         new Promise((_: any, reject: any) => setTimeout(() => reject(new Error('tg auth timeout')), 4500))
       ]);
-      if (authRes?.telegramUser) {
-        window.__TG_USER__ = { ...authRes.telegramUser, linkedTeamId: authRes.linkedTeamId || null };
+      if (authRes?.verified && authRes?.telegramUser) {
+        window.__TG_USER__ = { ...authRes.telegramUser, verified: true, linkedTeamId: authRes.linkedTeamId || null };
       }
     }
   } catch (tgErr: any) {
@@ -1409,7 +1415,7 @@ async function boot() {
           if (nowBreakActive && nowBreakEventId !== prevBreakEventId) {
             __cliCtx.maybeShowSeasonBreakModal();
           }
-          if (location.hash === '' || location.hash === '#/' || location.hash === '#' || location.hash.startsWith('#/transfers') || location.hash.startsWith('#/fixtures')) {
+          if (getAppPathname() === '/' || isAppRoutePrefix('/transfers') || isAppRoutePrefix('/fixtures')) {
             route();
           }
         }
@@ -1418,11 +1424,11 @@ async function boot() {
           if (nowLive && S.me?.role !== 'admin') {
             toast('🔴 Внимание! В эфире началась прямая трансляция жеребьёвки!');
           }
-          if (location.hash.startsWith('#/draw')) {
+          if (isAppRoutePrefix('/draw')) {
             route();
           }
         }
-        if (prevLiveIds !== nowLiveIds && location.hash.startsWith('#/table')) {
+        if (prevLiveIds !== nowLiveIds && isAppRoutePrefix('/table')) {
           route();
         }
       }
@@ -1480,46 +1486,46 @@ function drawChrome() {
     : 'Сборы и турниры';
 
   const links = [
-    ['#/', 'Главная', '🏠', 'main', true],
-    ['#/table/' + navComp, 'Таблицы', '🏆', 'main', true],
-    ['#/fixtures/' + navComp, 'Расписание', '📅', 'main', true],
+    ['/', 'Главная', '🏠', 'main', true],
+    ['/table/' + navComp, 'Таблицы', '🏆', 'main', true],
+    ['/fixtures/' + navComp, 'Расписание', '📅', 'main', true],
   ];
   if (isAdmin || isDrawLive) {
-    links.push(['#/draw', isDrawLive ? '🔴 Жеребьёвка LIVE' : '🎲 Жеребьёвка', '🎲', 'main', isDrawLive]);
+    links.push(['/draw', isDrawLive ? '🔴 Жеребьёвка LIVE' : '🎲 Жеребьёвка', '🎲', 'main', isDrawLive]);
   }
   if (showCamps) {
-    links.push(['#/tournaments', campsLabel, sbActive && S.st.seasonBreak.type === 'winter' ? '❄️' : '🏕️', 'main', sbActive]);
+    links.push(['/tournaments', campsLabel, sbActive && S.st.seasonBreak.type === 'winter' ? '❄️' : '🏕️', 'main', sbActive]);
   }
   const wrappedCfg = S.st?.wrappedConfig || null;
   const showWrapped = !!(wrappedCfg?.enabled);
   const wrappedTitles: Record<string, any> = { year: 'Итоги года', winter: 'Итоги зимы', spring: 'Итоги весны', summer: 'Итоги лета', autumn: 'Итоги осени' };
   const wrappedLabel = wrappedTitles[wrappedCfg?.activePeriod] || 'Итоги года';
   links.push(
-    ['#/leaders', 'Статистика', '📊', 'extra', false],
-    ['#/transfers', 'Трансферы', '🔄', 'extra', false],
-    ['#/predictions', 'Прогноз на тур', '🎯', 'extra', true],
-    ['#/awards', 'Симпатии', '🏅', 'extra', true],
-    ['#/tv', 'ТВ', '📺', 'extra', false],
-    ['#/national', 'Сборная', '🇷🇺', 'extra', false],
-    ['#/stadiums', 'Стадионы', '🏟️', 'extra', false]
+    ['/leaders', 'Статистика', '📊', 'extra', false],
+    ['/transfers', 'Трансферы', '🔄', 'extra', false],
+    ['/predictions', 'Прогноз на тур', '🎯', 'extra', true],
+    ['/awards', 'Симпатии', '🏅', 'extra', true],
+    ['/tv', 'ТВ', '📺', 'extra', false],
+    ['/national', 'Сборная', '🇷🇺', 'extra', false],
+    ['/stadiums', 'Стадионы', '🏟️', 'extra', false]
   );
-  if (showWrapped) links.push(['#/wrapped', wrappedLabel, '✨', 'extra', true]);
-  if (isAdmin) links.push(['#/weather', '🌤️ Погода', '🌤️', 'manage', false]);
-  if (S.me?.role === 'club') links.push(['#/club', 'Мой клуб', '⚽', 'manage', true]);
-  if (isAdmin) links.push(['#/club', 'Клуб', '⚽', 'manage', false], ['#/admin', 'Админка', '⚙️', 'manage', true]);
+  if (showWrapped) links.push(['/wrapped', wrappedLabel, '✨', 'extra', true]);
+  if (isAdmin) links.push(['/weather', '🌤️ Погода', '🌤️', 'manage', false]);
+  if (S.me?.role === 'club') links.push(['/club', 'Мой клуб', '⚽', 'manage', true]);
+  if (isAdmin) links.push(['/club', 'Клуб', '⚽', 'manage', false], ['/admin', 'Админка', '⚙️', 'manage', true]);
 
-  const cur = location.hash || '#/';
-  const curSeg = cur.split('/')[1];
+  const cur = getAppPathname();
+  const curSeg = cur.split('/')[1] || '';
   const isActiveLink = (h: any) => {
-    const hSeg = h.split('/')[1];
-    return !!((curSeg === hSeg || (hSeg === 'leaders' && (curSeg === 'fair-play' || curSeg === 'peoples-rating')) || (hSeg === 'guide' && curSeg === 'regulations')) && (h !== '#/' || cur === '#/' || cur === '#'));
+    const hSeg = String(h).split('/')[1] || '';
+    return !!((curSeg === hSeg || (hSeg === 'leaders' && (curSeg === 'fair-play' || curSeg === 'peoples-rating')) || (hSeg === 'guide' && curSeg === 'regulations')) && (h !== '/' || cur === '/'));
   };
 
   const navEl = $('#nav');
   if (navEl) {
     const prevScrollLeft = navEl.scrollLeft;
     setHtml(navEl, links.map(([h, t]: any) => {
-      const isLive = h === '#/draw' && isDrawLive;
+      const isLive = h === '/draw' && isDrawLive;
       const activeClass = isActiveLink(h) ? 'on' : '';
       const liveStyle = isLive ? 'style="color:#fef08a;font-weight:700;background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5)"' : '';
       return `<a href="${h}" class="${activeClass}" ${liveStyle}>${t}</a>`;
@@ -1561,7 +1567,7 @@ function drawChrome() {
 
   const userBox = S.me
     ? `<span style="display:inline-flex;align-items:center;gap:6px">${tgAva}<span>${e(displayName)}</span></span><button id="out" title="Выйти из клуба">Выйти</button>`
-    : `${tgMeta?.displayName ? `<span class="who-tg" style="display:inline-flex;align-items:center;gap:6px;opacity:.92">${tgAva}<span>${e(tgMeta.displayName)}</span></span>` : ''}<a href="#/login" style="color:#fff;font-weight:600;white-space:nowrap">Войти</a>`;
+    : `${tgMeta?.displayName ? `<span class="who-tg" style="display:inline-flex;align-items:center;gap:6px;opacity:.92">${tgAva}<span>${e(tgMeta.displayName)}</span></span>` : ''}<a href="/login" style="color:#fff;font-weight:600;white-space:nowrap">Войти</a>`;
   setHtml($('#who'), userBox);
 
   const btnOut = $('#out');
@@ -1597,8 +1603,7 @@ function drawChrome() {
       }
 
       toast('Вы вышли из системы');
-      location.hash = '#/login';
-      route();
+      navigateApp('/login');
     };
   }
 
@@ -1611,17 +1616,57 @@ function drawChrome() {
     }
   }
 }
-let PREV_HASH = '#/';
-window.addEventListener('hashchange', (ev: any) => {
-  const oldUrl = ev.oldURL;
-  if (oldUrl && oldUrl.includes('#')) {
-    const oldHash = '#' + oldUrl.split('#')[1];
-    if (!oldHash.startsWith('#/match/')) {
-      PREV_HASH = oldHash;
-    }
+let PREV_HASH = '/';
+let _LAST_ACTIVE_ROUTE = getAppRoute();
+function handleRouteTransition(nextRoute: string) {
+  const prevClean = normalizeAppPath(_LAST_ACTIVE_ROUTE);
+  if (prevClean && !prevClean.startsWith('/match/')) {
+    PREV_HASH = prevClean;
   }
+  _LAST_ACTIVE_ROUTE = nextRoute;
+  syncHeadMetaForRoute(nextRoute);
   drawChrome();
   route();
+}
+window.addEventListener('popstate', () => {
+  upgradeLegacyHashUrl();
+  handleRouteTransition(getAppRoute());
+});
+window.addEventListener('vrpl:navigate', (ev: any) => {
+  handleRouteTransition(ev?.detail?.path || getAppRoute());
+});
+window.addEventListener('hashchange', () => {
+  if (upgradeLegacyHashUrl()) {
+    handleRouteTransition(getAppRoute());
+  }
+});
+document.addEventListener('click', (ev: MouseEvent) => {
+  if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  const target = ev.target as Element | null;
+  const a = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+  if (!a) return;
+  if (a.target && a.target !== '_self') return;
+  if (a.hasAttribute('download')) return;
+  const rawHref = a.getAttribute('href') || '';
+  if (!rawHref || /^(mailto:|tel:|javascript:)/i.test(rawHref)) return;
+  if (rawHref.startsWith('#/')) {
+    ev.preventDefault();
+    navigateApp(rawHref);
+    return;
+  }
+  if (rawHref.startsWith('#')) return;
+  try {
+    const parsed = new URL(a.href, window.location.origin);
+    if (parsed.origin !== window.location.origin) return;
+    if (isSsrOnlyPath(parsed.pathname)) return;
+    ev.preventDefault();
+    const targetPath = parsed.pathname + parsed.search;
+    if (targetPath === (window.location.pathname + window.location.search)) {
+      if (parsed.pathname === '/') route();
+      return;
+    }
+    navigateApp(targetPath);
+  } catch {}
 });
 function route() {
   if (S.matchCleanup) { S.matchCleanup(); S.matchCleanup = null; }
@@ -1630,9 +1675,13 @@ function route() {
   if (typeof __cliCtx.ADMIN_RENDER_SEQ === 'number') __cliCtx.ADMIN_RENDER_SEQ++;
   NT_RENDER_SEQ++;
   CLUB_RENDER_SEQ++;
-  const [, page, a, b] = (location.hash || '#/').split('/');
+  const activeRoute = getAppRoute();
+  _LAST_ACTIVE_ROUTE = activeRoute;
+  const [routePathOnly, routeQueryRaw = ''] = activeRoute.split('?');
+  const [, page, a, b] = (routePathOnly || '/').split('/');
   const app = $('#app');
   scrollTo(0, 0);
+  syncHeadMetaForRoute(activeRoute);
   let loaderCancelled = false;
   let obs: any = null;
   const isBootingNow = document.documentElement.classList.contains('js-booting');
@@ -1651,8 +1700,8 @@ function route() {
     obs = new MutationObserver(() => cancelLoader());
     obs.observe(app, { childList: true });
   }
-  const [, rawPage, rawA, rawB, rawC] = (location.hash || '#/').split('?')[0].split('/');
-  const hashQuery = new URLSearchParams((location.hash || '').split('?')[1] || '');
+  const [, rawPage, rawA, rawB, rawC] = (routePathOnly || '/').split('/');
+  const hashQuery = new URLSearchParams(routeQueryRaw);
   const R: Record<string, any> = {
     '': pgHome,
     undefined: pgHome,
@@ -1673,7 +1722,7 @@ function route() {
     national: async (app: any, a: any, b: any) => { await ensureClientNationalDraw(); return __cliCtx.pgNational(app, a, b); },
     stadiums: async (app: any, a: any) => (await ensureStadiums() as any).renderStadiumsPage(app, a),
     'peoples-rating': async (app: any) => { await ensureClientLeaders(); return __cliCtx.pgLeaders(app, 'peoples'); },
-    weather: async (app: any, a: any, b: any) => { if (S.me?.role !== 'admin') { location.hash = '#/'; return pgHome(app); } await ensureClientNationalDraw(); return pgWeather(app); },
+    weather: async (app: any, a: any, b: any) => { if (S.me?.role !== 'admin') { navigateApp('/', { replace: true, silent: true }); return pgHome(app); } await ensureClientNationalDraw(); return pgWeather(app); },
     regulations: async (app: any) => (await ensureGuide() as any).renderGuidePage(app, { e, S, teamName: __cliCtx.teamName, compName, getClubTid: () => __cliCtx.CLUB_TID }, 'leagues'),
     club: async (app: any, a: any, b: any) => { await ensureClientClub(); return __cliCtx.pgClub(app, a, b); },
     admin: async (app: any, a: any, b: any) => { await ensureClientAdmin(); return __cliCtx.pgAdmin(app, a, b); },
@@ -1689,7 +1738,7 @@ function route() {
       window.__RPL_STABILITY__?.reportError({
         type: 'page_crash',
         code: 'ROUTE_CRASH',
-        page: '#/' + (rawPage || ''),
+        page: '/' + (rawPage || ''),
         message: errMsg,
         stack: x?.stack || ''
       });
@@ -1746,8 +1795,8 @@ const fxRow = (f: any, showComp: any = false) => {
   }
 
   const rowHref = (f.fixtureId || !f.isNational)
-    ? `#/match/${f.fixtureId || f.id}`
-    : ((f.isNationalU21 || f.comp === 'national_u21') ? '#/national/u21' : '#/national');
+    ? `/match/${f.fixtureId || f.id}`
+    : ((f.isNationalU21 || f.comp === 'national_u21') ? '/national/u21' : '/national');
 
   const motBadge = f.isMatchOfTheTour
     ? `<span class="tag mot" title="${e(f.matchOfTheTourReason || 'Главный матч тура')}">⭐ Матч тура</span>`
@@ -1787,7 +1836,7 @@ function renderTableLegend(comp: any, total: any) {
       <div class="table-legend-item"><span class="table-legend-dot gold"></span><b>1:</b> Чемпион России (золото)</div>
       <div class="table-legend-item"><span class="table-legend-dot playoff"></span><b>13–14:</b> Стыковые матчи с Первой лигой</div>
       <div class="table-legend-item"><span class="table-legend-dot bad"></span><b>15–16:</b> Прямой вылет в Первую лигу</div>
-      <a href="#/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
+      <a href="/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
     </div>`;
   }
   if (comp === 'fnl') {
@@ -1795,7 +1844,7 @@ function renderTableLegend(comp: any, total: any) {
       <div class="table-legend-item"><span class="table-legend-dot top"></span><b>1–2:</b> Прямой выход в РПЛ (зелёная зона)</div>
       <div class="table-legend-item"><span class="table-legend-dot playoff"></span><b>3–4:</b> Стыковые матчи за выход в РПЛ</div>
       <div class="table-legend-item"><span class="table-legend-dot bad"></span><b>16–18:</b> Вылет во Вторую лигу «А»</div>
-      <a href="#/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
+      <a href="/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
     </div>`;
   }
   if (comp === '2la_gold') {
@@ -1803,21 +1852,21 @@ function renderTableLegend(comp: any, total: any) {
       <div class="table-legend-item"><span class="table-legend-dot top"></span><b>1–2:</b> Прямой выход в Первую лигу</div>
       <div class="table-legend-item"><span class="table-legend-dot playoff"></span><b>3:</b> Стыковой матч за Первую лигу</div>
       <div class="table-legend-item"><span class="table-legend-dot bad"></span><b>7–10:</b> Ротация в группу «Серебро»</div>
-      <a href="#/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
+      <a href="/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
     </div>`;
   }
   if (comp === '2la_silver') {
     return `<div class="table-legend">
       <div class="table-legend-item"><span class="table-legend-dot top"></span><b>1–4:</b> Повышение в группу «Золото»</div>
       <div class="table-legend-item"><span class="table-legend-dot bad"></span><b>7–10:</b> Вылет во Вторую лигу «Б»</div>
-      <a href="#/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
+      <a href="/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
     </div>`;
   }
   if (comp && comp.startsWith('2lb')) {
     return `<div class="table-legend">
       <div class="table-legend-item"><span class="table-legend-dot top"></span><b>1:</b> Прямой выход в «Серебро» (дивизион «А»)</div>
       <div class="table-legend-item"><span class="table-legend-dot bad"></span><b>Аутсайдеры:</b> Зона вылета в Третью лигу</div>
-      <a href="#/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
+      <a href="/regulations" style="margin-left:auto;font-weight:600;color:var(--green)">Регламент ротации →</a>
     </div>`;
   }
   return '';
@@ -1947,8 +1996,8 @@ async function pgLogin(app?: any) {
       Вы можете играть как болельщик и прогнозист без кода: делать прогнозы на тур, голосовать в «Симпатиях» и смотреть LIVE-матчи. А если вы уже получили клуб — откройте инструкцию по первым шагам и дедлайнам.
     </div>
     <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap">
-      <a href="#/guide" class="btn alt sm">📘 Инструкция для новичков</a>
-      <a href="#/predictions" class="btn alt sm">🎯 Прогноз на тур</a>
+      <a href="/guide" class="btn alt sm">📘 Инструкция для новичков</a>
+      <a href="/predictions" class="btn alt sm">🎯 Прогноз на тур</a>
     </div>
   `);
   wrap.append(card, guideCard);
@@ -2066,10 +2115,11 @@ async function pgLogin(app?: any) {
 
     try {
       const wa = window.Telegram?.WebApp;
-      if (wa?.initDataUnsafe?.user?.id || (wa?.initData && wa.initData.includes('user='))) {
-        const authRes = await api('/auth/telegram', { initData: wa?.initData || '', user: wa?.initDataUnsafe?.user || null });
-        if (authRes?.telegramUser) {
-          window.__TG_USER__ = { ...authRes.telegramUser, linkedTeamId: authRes.linkedTeamId || null };
+      const rawInitData = typeof wa?.initData === 'string' ? wa.initData.trim() : '';
+      if (rawInitData && rawInitData.includes('user=') && rawInitData.includes('hash=')) {
+        const authRes = await api('/auth/telegram', { initData: rawInitData });
+        if (authRes?.verified && authRes?.telegramUser) {
+          window.__TG_USER__ = { ...authRes.telegramUser, verified: true, linkedTeamId: authRes.linkedTeamId || null };
           drawChrome();
         }
       }
@@ -2083,9 +2133,9 @@ async function pgLogin(app?: any) {
     } catch {}
 
     toast(`Вход выполнен: ${S.me.role === 'admin' ? 'Администратор' : S.me.teamName || 'Клуб'}`);
-    const target = r.role === 'admin' ? '#/admin' : '#/club';
-    if (location.hash === target) route();
-    else location.hash = target;
+    const target = r.role === 'admin' ? '/admin' : '/club';
+    if (getAppPathname() === target) route();
+    else navigateApp(target);
   });
 }
 async function pgHome(app?: any) {
@@ -2244,7 +2294,7 @@ async function pgHome(app?: any) {
         <h3 style="margin:0;">${e(tableTitle)}</h3>
       </div>
       ${tb.some((r: any) => r.p) || tb.length ? tableHtml(tb, { comp: resolvedTableComp }) : '<div class="empty">Нет команд</div>'}
-      <p class="small" style="margin-top:12px"><a href="#/table/${e(resolvedTableComp)}">Все турнирные таблицы с эмблемами лиг →</a></p>
+      <p class="small" style="margin-top:12px"><a href="/table/${e(resolvedTableComp)}">Все турнирные таблицы с эмблемами лиг →</a></p>
     </div>
   </div>`);
 
@@ -2491,35 +2541,35 @@ async function pgRegulations(app?: any, reqTab?: any) {
   <div class="panel" style="margin-top:20px;">
     <h3>Сводная иерархия лиг России (2026/2027)</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px;">
-      <a href="#/table/rpl" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
+      <a href="/table/rpl" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
           <img src="/logos/leagues/rpl.svg" alt="" style="width:24px;height:24px;object-fit:contain;"/>
           <b style="color:var(--text);">РПЛ · 1-й уровень</b>
         </div>
         <div class="small muted">16 клубов · Осень-весна · 15–16 вылет, 13–14 стыки</div>
       </a>
-      <a href="#/table/fnl" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
+      <a href="/table/fnl" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
           <img src="/logos/leagues/fnl.svg" alt="" style="width:24px;height:24px;object-fit:contain;"/>
           <b style="color:var(--text);">Первая лига · 2-й уровень</b>
         </div>
         <div class="small muted">18 клубов · 1–2 выход, 3–4 стыки, 17–18 вылет</div>
       </a>
-      <a href="#/table/2la_gold" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
+      <a href="/table/2la_gold" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
           <img src="/logos/leagues/2la.svg" alt="" style="width:24px;height:24px;object-fit:contain;"/>
           <b style="color:var(--text);">2-я лига «А» «Золото»</b>
         </div>
         <div class="small muted">10 клубов · Ротация каждые полгода · 7–10 в Серебро</div>
       </a>
-      <a href="#/table/2la_silver" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
+      <a href="/table/2la_silver" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
           <img src="/logos/leagues/2la.svg" alt="" style="width:24px;height:24px;object-fit:contain;"/>
           <b style="color:var(--text);">2-я лига «А» «Серебро»</b>
         </div>
         <div class="small muted">10 клубов · 1–4 в Золото · 7–10 вылет во 2-ю лигу «Б»</div>
       </a>
-      <a href="#/table/2lb_1" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
+      <a href="/table/2lb_1" class="card" style="text-decoration:none;display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line);">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
           <img src="/logos/leagues/2lb.svg" alt="" style="width:24px;height:24px;object-fit:contain;"/>
           <b style="color:var(--text);">2-я лига «Б» · 4 группы</b>
@@ -3461,7 +3511,7 @@ let WEATHER_TIME = '17:00';
 async function pgWeather(app: any) {
   const rSeq = ROUTE_SEQ;
   if (S.me?.role !== 'admin') {
-    location.hash = '#/';
+    navigateApp('/', { replace: true });
     return;
   }
   let cities: any = [];
@@ -3562,7 +3612,7 @@ async function pgWeather(app: any) {
     ${cityTeams.length ? `
     <div style="margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <span class="muted small">Клубы в этом городе:</span>
-      ${cityTeams.map((t: any) => `<a href="#/fixtures/${t.comp}" class="tag" style="font-weight:700;display:inline-flex;align-items:center;gap:6px"><img src="${teamLogo(t.id)}" style="width:16px;height:16px" alt=""/>${e(t.name)} (${e(compName(t.comp))})</a>`).join('')}
+      ${cityTeams.map((t: any) => `<a href="/fixtures/${t.comp}" class="tag" style="font-weight:700;display:inline-flex;align-items:center;gap:6px"><img src="${teamLogo(t.id)}" style="width:16px;height:16px" alt=""/>${e(t.name)} (${e(compName(t.comp))})</a>`).join('')}
     </div>` : ''}
   </div>
 
@@ -3699,10 +3749,10 @@ boot();
   async function pingPresence(force: any = false) {
     if (!force && document.hidden) return;
     try {
-      const isWatching = location.hash.startsWith('#/draw');
+      const isWatching = isAppRoutePrefix('/draw');
       const payload = {
         clientId,
-        page: location.hash || '/',
+        page: getAppPathname() || '/',
         watchingDraw: isWatching,
         teamId: window.S?.me?.teamId || '',
         teamName: window.S?.me?.teamName || '',
@@ -3729,17 +3779,19 @@ boot();
     pingPresence();
   }, 6000);
   setInterval(() => {
-    const isDraw = location.hash.startsWith('#/draw');
+    const isDraw = isAppRoutePrefix('/draw');
     const minInterval = isDraw ? 4000 : 20000;
     if (Date.now() - lastPingAt >= minInterval) {
       lastPingAt = Date.now();
       pingPresence();
     }
   }, 4000);
-  window.addEventListener('hashchange', () => setTimeout(() => {
+  const onNavPing = () => setTimeout(() => {
     lastPingAt = Date.now();
     pingPresence(true);
-  }, 250));
+  }, 250);
+  window.addEventListener('popstate', onNavPing);
+  window.addEventListener('vrpl:navigate', onNavPing);
 })();
 (window as any).__RPL_APP__ = {
   api,
@@ -3757,11 +3809,11 @@ boot();
   openAdminTab: (tab: any) => {
     ensureClientAdmin().then(() => {
       __cliCtx.AT = tab;
-      if (location.hash === '#/admin') {
+      if (getAppPathname() === '/admin') {
         const app = $('#app');
         if (app) __cliCtx.pgAdmin(app);
       } else {
-        location.hash = '#/admin';
+        navigateApp('/admin');
       }
     }).catch(() => {});
   },
@@ -3898,5 +3950,7 @@ document.addEventListener('click', (ev: any) => {
   if (appRoot && typeof MutationObserver !== 'undefined') {
     new MutationObserver(later).observe(appRoot, { childList: true });
   }
+  window.addEventListener('popstate', later, { passive: true });
+  window.addEventListener('vrpl:navigate', later, { passive: true });
   window.addEventListener('hashchange', later, { passive: true });
 })();

@@ -1,4 +1,5 @@
 import { setHtml } from "./safe_dom.ts";
+import { navigateApp } from "./router_utils.ts";
 export function registerClientCupFixtures(__cliCtx: any) {
   Object.defineProperties(__cliCtx, {
     pgFixtures: { enumerable: true, configurable: true, get: () => pgFixtures },
@@ -161,8 +162,8 @@ function renderCupBracketHtml(cupData: any) {
       : 'По итогам группового этапа';
 
     const links = sorted.length === 2
-      ? `<span style="display:inline-flex;gap:8px"><a href="#/match/${sorted[0].id}">М1</a><a href="#/match/${sorted[1].id}">М2</a></span>`
-      : (sorted[0] ? `<a href="#/match/${sorted[0].id}">Матч →</a>` : '');
+      ? `<span style="display:inline-flex;gap:8px"><a href="/match/${sorted[0].id}">М1</a><a href="/match/${sorted[1].id}">М2</a></span>`
+      : (sorted[0] ? `<a href="/match/${sorted[0].id}">Матч →</a>` : '');
 
     const loserId = winnerId ? (winnerId === t1Id ? t2Id : t1Id) : null;
     return {
@@ -203,7 +204,7 @@ function renderCupBracketHtml(cupData: any) {
       ? `${fmtWhen(f)}${penText}`
       : (opts.fallbackNote || 'Ожидается по итогам этапа');
 
-    const linksHtml = f ? `<a href="#/match/${f.id}">${f.status === 'done' ? 'Протокол →' : 'Матч →'}</a>` : '';
+    const linksHtml = f ? `<a href="/match/${f.id}">${f.status === 'done' ? 'Протокол →' : 'Матч →'}</a>` : '';
 
     return {
       title: stageTitle,
@@ -799,7 +800,7 @@ async function pgTable(app: any, comp: any = 'rpl') {
       </div>
 
       <div style="text-align:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
-        ${f ? `<a class="btn" style="padding:10px 24px;font-size:15px;font-weight:700" href="#/match/${f.id}">
+        ${f ? `<a class="btn" style="padding:10px 24px;font-size:15px;font-weight:700" href="/match/${f.id}">
           ${isDone ? '📄 Протокол и обзор матча' : isLive ? '🔴 Прямая трансляция' : '⚡ Перейти к матчу / Симуляция'}
         </a>` : '<div class="muted">Матч генерируется...</div>'}
       </div>
@@ -863,7 +864,7 @@ async function pgTable(app: any, comp: any = 'rpl') {
       </div>
     </div>`);
 
-    app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => location.hash = '#/table/' + b.dataset.nav);
+    app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => navigateApp('/table/' + b.dataset.nav));
     return;
   }
 
@@ -902,12 +903,12 @@ async function pgTable(app: any, comp: any = 'rpl') {
       CUP_BRACKET_SCOPE = b.dataset.cupBscope;
       pgTable(app, 'cup');
     });
-    app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => location.hash = '#/table/' + b.dataset.nav);
+    app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => navigateApp('/table/' + b.dataset.nav));
     return;
   }
 
   if (comp === 'media' || comp === 'media_div2') {
-    location.hash = '#/table/cup';
+    navigateApp('/table/cup', { replace: true });
     return;
   }
 
@@ -923,7 +924,7 @@ async function pgTable(app: any, comp: any = 'rpl') {
   </div>
   ${__cliCtx.renderCompTabs(comp, 'table')}
   <div class="panel">${rows.length ? __cliCtx.tableHtml(rows, { comp }) : '<div class="empty">В этом турнире нет команд.</div>'}</div>`);
-  app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => location.hash = '#/table/' + b.dataset.nav);
+  app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => navigateApp('/table/' + b.dataset.nav));
 }
 let CUP_FX_FILTER = 'all';
 let FX_VIEW = 'rounds';
@@ -963,7 +964,7 @@ async function pgFixtures(app: any, comp: any = 'rpl', round?: any) {
         : (comp === 'friendly_match'
           ? `<div class="muted small" style="margin-bottom:12px;background:var(--soft);padding:8px 12px;border-radius:6px;border:1px solid var(--line)">🤝 <b>Товарищеские матчи клубов:</b> контрольные игры сборов и спарринги, назначенные в системе лиги.</div>`
           : ((comp === 'national' || comp === 'national_u21')
-            ? `<div class="muted small" style="margin-bottom:12px;background:#fef2f2;padding:8px 12px;border-radius:6px;border:1px solid #fecaca;color:#991b1b">🇷🇺 <b>${comp === 'national_u21' ? 'Молодёжная сборная России U21' : 'Национальная сборная России'}:</b> матчи в международные окна ФИФА. Полный список вызванных игроков и подробности сборов — в разделе <a href="${comp === 'national_u21' ? '#/national/u21' : '#/national'}" style="font-weight:700;color:#991b1b">Сборная →</a></div>`
+            ? `<div class="muted small" style="margin-bottom:12px;background:#fef2f2;padding:8px 12px;border-radius:6px;border:1px solid #fecaca;color:#991b1b">🇷🇺 <b>${comp === 'national_u21' ? 'Молодёжная сборная России U21' : 'Национальная сборная России'}:</b> матчи в международные окна ФИФА. Полный список вызванных игроков и подробности сборов — в разделе <a href="${comp === 'national_u21' ? '/national/u21' : '/national'}" style="font-weight:700;color:#991b1b">Сборная →</a></div>`
             : ''))));
 
   const viewSwitcher = `
@@ -1008,7 +1009,7 @@ async function pgFixtures(app: any, comp: any = 'rpl', round?: any) {
       FX_VIEW = b.dataset.fxv;
       pgFixtures(app, comp);
     });
-    app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => location.hash = '#/fixtures/' + b.dataset.nav);
+    app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => navigateApp('/fixtures/' + b.dataset.nav));
     app.querySelectorAll('[data-cup-bscope]').forEach((b: any) => b.onclick = () => {
       CUP_BRACKET_SCOPE = b.dataset.cupBscope;
       pgFixtures(app, 'cup');
@@ -1165,7 +1166,7 @@ async function pgFixtures(app: any, comp: any = 'rpl', round?: any) {
             const isU21Match = !!f.isNationalU21;
             return `<div class="row sp" style="padding:10px 12px;background:var(--soft);border-radius:8px;margin-bottom:8px;gap:8px;flex-wrap:wrap">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1"><img src="${isU21Match ? '/logos/russia-u21.svg' : '/logos/russia.svg'}" alt="" style="width:18px;height:18px;object-fit:contain;flex-shrink:0"/><span class="tag live" style="background:${isU21Match ? '#4f46e5' : '#b91c1c'}">${isU21Match ? 'Сборная России U21' : 'Сборная России'}</span> <b>${__cliCtx.e(f.homeName)} — ${__cliCtx.e(f.awayName)}</b> · ${__cliCtx.e(f.time)}</div>
-              <a class="btn alt sm" href="${isU21Match ? '#/national/u21' : '#/national'}">${isU21Match ? 'В раздел U21' : 'В раздел Сборная'}</a>
+              <a class="btn alt sm" href="${isU21Match ? '/national/u21' : '/national'}">${isU21Match ? 'В раздел U21' : 'В раздел Сборная'}</a>
             </div>`;
           }
           return __cliCtx.fxRow(f, f.comp === 'national' || f.comp === 'national_u21');
@@ -1399,13 +1400,13 @@ async function pgFixtures(app: any, comp: any = 'rpl', round?: any) {
     localStorage.setItem('rpl_tz_mode', __cliCtx.TIME_ZONE_MODE);
     pgFixtures(app, comp, round);
   });
-  app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => location.hash = '#/fixtures/' + b.dataset.nav);
+  app.querySelectorAll('[data-nav]').forEach((b: any) => b.onclick = () => navigateApp('/fixtures/' + b.dataset.nav));
   app.querySelectorAll('[data-cf]').forEach((b: any) => b.onclick = () => {
     CUP_FX_FILTER = b.dataset.cf;
     pgFixtures(app, 'cup');
   });
-  __cliCtx.$('#pv') && (__cliCtx.$('#pv').onclick = () => location.hash = `#/fixtures/${comp}/${encodeURIComponent(String(rounds[i - 1]))}`);
-  __cliCtx.$('#nx') && (__cliCtx.$('#nx').onclick = () => location.hash = `#/fixtures/${comp}/${encodeURIComponent(String(rounds[i + 1]))}`);
+  __cliCtx.$('#pv') && (__cliCtx.$('#pv').onclick = () => navigateApp(`/fixtures/${comp}/${encodeURIComponent(String(rounds[i - 1]))}`));
+  __cliCtx.$('#nx') && (__cliCtx.$('#nx').onclick = () => navigateApp(`/fixtures/${comp}/${encodeURIComponent(String(rounds[i + 1]))}`));
   const btnFxMoveDate = __cliCtx.$('#fx_btn_move_round_date');
   if (btnFxMoveDate) {
     btnFxMoveDate.onclick = async () => {

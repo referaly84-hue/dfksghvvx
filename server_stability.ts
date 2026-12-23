@@ -713,7 +713,7 @@ export function createStabilityController(ctx: StabilityContext) {
       const st = getSettings();
       const actorInfo = (req as any).me
         ? ((req as any).me.role === "admin" ? "admin" : ((req as any).me.teamName || (req as any).me.teamId || "club"))
-        : (req.headers["x-tg-id"] ? `tg:${req.headers["x-tg-id"]}` : "guest");
+        : ((req as any).__verifiedTgAuth?.verified && (req as any).__verifiedTgAuth?.tgId ? `tg:${(req as any).__verifiedTgAuth.tgId}` : "guest");
 
       if (isLoginPath) {
         metrics.login.totalMs += ms;
@@ -1391,15 +1391,9 @@ export function createStabilityController(ctx: StabilityContext) {
         const actorParts: string[] = [];
         if (req.me?.role === "admin") actorParts.push("admin");
         else if (req.me?.teamName) actorParts.push(req.me.teamName);
-        let safeTgUsername = "";
-        try {
-          if (req.headers["x-tg-username"]) safeTgUsername = decodeURIComponent(String(req.headers["x-tg-username"]));
-        } catch {}
-        const tgUserHeader = safeTgUsername ? `@${safeTgUsername.replace(/[^a-zA-Z0-9_]/g, "")}` : "";
-        const rawBodyTgId = /^\d{4,20}$/.test(String(body.tgId || "")) ? String(body.tgId) : "";
-        const rawHeaderTgId = /^\d{4,20}$/.test(String(req.headers["x-tg-id"] || "")) ? String(req.headers["x-tg-id"]) : "";
-        const tgIdStr = rawHeaderTgId || rawBodyTgId;
-        const tgIdHeader = tgIdStr ? `tg:${tgIdStr}` : "";
+        const verifiedTg = (req as any).__verifiedTgAuth?.verified ? (req as any).__verifiedTgAuth : null;
+        const tgUserHeader = verifiedTg?.username ? `@${String(verifiedTg.username).replace(/[^a-zA-Z0-9_]/g, "")}` : "";
+        const tgIdHeader = verifiedTg?.tgId ? `tg:${String(verifiedTg.tgId)}` : "";
         const bodyClientId = typeof body.clientId === "string" ? body.clientId.trim().slice(0, 40) : "";
         if (tgUserHeader) actorParts.push(tgUserHeader);
         else if (tgIdHeader) actorParts.push(tgIdHeader);

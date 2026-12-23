@@ -1,4 +1,5 @@
 import { replaceOuterSafeHtml, replaceSafeHtml, setHtml } from "./safe_dom.ts";
+import { getAppPathname, navigateApp, normalizeAppPath } from "./router_utils.ts";
 export function registerClientMatch(__cliCtx: any) {
   Object.defineProperties(__cliCtx, {
     LD: { enumerable: true, configurable: true, get: () => LD },
@@ -13,7 +14,7 @@ async function pgMatch(app: any, id: any) {
   if (__cliCtx.S.matchCleanup) { __cliCtx.S.matchCleanup(); __cliCtx.S.matchCleanup = null; }
   if (__cliCtx.S.es) { __cliCtx.S.es.close(); __cliCtx.S.es = null; }
   const myToken = ++__cliCtx.S.matchToken;
-  const isAlive = () => __cliCtx.S.matchToken === myToken && location.hash.includes(id);
+  const isAlive = () => __cliCtx.S.matchToken === myToken && getAppPathname().includes(id);
 
   try {
     M = await __cliCtx.api('/match/' + id);
@@ -285,12 +286,13 @@ ${!f.tech && motm && motmPlayer ? `
   if (bBack) {
     bBack.onclick = (ev: any) => {
       ev.preventDefault();
-      if (__cliCtx.PREV_HASH && __cliCtx.PREV_HASH !== location.hash && !__cliCtx.PREV_HASH.startsWith('#/match/')) {
-        location.hash = __cliCtx.PREV_HASH;
+      const prev = __cliCtx.PREV_HASH ? normalizeAppPath(__cliCtx.PREV_HASH) : '';
+      if (prev && prev !== getAppPathname() && !prev.startsWith('/match/')) {
+        navigateApp(prev);
       } else if (f.comp) {
-        location.hash = `#/fixtures/${f.comp}`;
+        navigateApp(`/fixtures/${f.comp}`);
       } else {
-        location.hash = '#/';
+        navigateApp('/');
       }
     };
   }
@@ -1654,7 +1656,7 @@ function paintMatch() {
                 <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;min-width:130px">
                   ${badgeHtml}
                   ${m.isSimulated ? `
-                    <a href="#/match/${m.id}" class="btn alt sm" style="font-size:11px;padding:3px 8px" title="Открыть протокол сыгранного матча">
+                    <a href="/match/${m.id}" class="btn alt sm" style="font-size:11px;padding:3px 8px" title="Открыть протокол сыгранного матча">
                       Матч →
                     </a>
                   ` : ''}

@@ -1,4 +1,5 @@
 import { clearEl, replaceSafeHtml, setHtml } from "./safe_dom.ts";
+import { navigateApp } from "./router_utils.ts";
 export {};
 
 declare global {
@@ -463,7 +464,7 @@ async function openStadiumModal(idOrTeamOrName: string, fallbackTeam?: any) {
         ${teams.length ? `
           <div class="row" style="gap:8px;flex-wrap:wrap">
             ${teams.map((t: any) => `
-              <a href="#/team/${esc(t.id)}" data-stad-nav class="stad-club-chip stad-link-chip" style="padding:6px 10px;text-decoration:none">
+              <a href="/team/${esc(t.id)}" data-stad-nav class="stad-club-chip stad-link-chip" style="padding:6px 10px;text-decoration:none">
                 ${t.logo ? `<img src="${esc(t.logo)}" alt="" style="width:20px;height:20px" data-hide-on-error>` : ""}
                 <span><b>${esc(t.name)}</b> <span class="muted">(${esc(t.compName || t.comp)})</span></span>
               </a>
@@ -492,7 +493,7 @@ async function openStadiumModal(idOrTeamOrName: string, fallbackTeam?: any) {
                   <tr>
                     <td class="l">${esc(formatFxDateShort(f))}</td>
                     <td class="l"><span class="tag sm">${esc(app.compName ? app.compName(f.comp) : f.comp)}</span></td>
-                    <td class="l"><a href="#/match/${esc(f.id)}" data-stad-nav><b>${esc(f.homeName)}</b> — <b>${esc(f.awayName)}</b></a></td>
+                    <td class="l"><a href="/match/${esc(f.id)}" data-stad-nav><b>${esc(f.homeName)}</b> — <b>${esc(f.awayName)}</b></a></td>
                     <td class="l">${esc(f.gameTime || f.time || "—")}${f.status === "live" ? ` <span class="tag live sm">LIVE ${f.hg ?? 0}:${f.ag ?? 0}</span>` : ""}</td>
                   </tr>
                 `).join("")}
@@ -518,8 +519,8 @@ async function openStadiumModal(idOrTeamOrName: string, fallbackTeam?: any) {
                   <tr>
                     <td class="l">${esc(formatFxDateShort(f))}</td>
                     <td class="l"><span class="tag sm">${esc(app.compName ? app.compName(f.comp) : f.comp)}</span></td>
-                    <td class="l"><a href="#/match/${esc(f.id)}" data-stad-nav>${esc(f.homeName)} — ${esc(f.awayName)}</a></td>
-                    <td><b><a href="#/match/${esc(f.id)}" data-stad-nav>${f.hg ?? 0}:${f.ag ?? 0}</a></b></td>
+                    <td class="l"><a href="/match/${esc(f.id)}" data-stad-nav>${esc(f.homeName)} — ${esc(f.awayName)}</a></td>
+                    <td><b><a href="/match/${esc(f.id)}" data-stad-nav>${f.hg ?? 0}:${f.ag ?? 0}</a></b></td>
                     <td style="white-space:nowrap">${attStr}</td>
                   </tr>`;
                 }).join("")}
@@ -902,7 +903,7 @@ async function renderStadiumsPage(appEl: HTMLElement, stadiumIdParam?: string) {
   const { api, S } = app;
 
   if (stadiumIdParam === "peoples") {
-    location.hash = "#/leaders/peoples";
+    navigateApp("/leaders/peoples", { replace: true });
     return;
   }
 

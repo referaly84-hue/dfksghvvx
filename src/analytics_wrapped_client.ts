@@ -1,4 +1,5 @@
 import { ensureStyleTag, setHtml } from "./safe_dom.ts";
+import { isAppRoutePrefix, navigateApp } from "./router_utils.ts";
 import { fmtNum } from "../shared_utils.ts";
 export {};
 
@@ -525,14 +526,14 @@ async function renderAdminPlatformStatsTab(host: HTMLElement, helpers: Analytics
 
         <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
           <button type="button" class="btn" id="aw_wr_save">Сохранить параметры</button>
-          <a class="btn alt" href="#/wrapped/period/${encodeURIComponent(wCfg.activePeriod)}/${encodeURIComponent(String(wCfg.year))}" style="text-decoration:none">Предпросмотр: ${e(wMeta.title)}</a>
+          <a class="btn alt" href="/wrapped/period/${encodeURIComponent(wCfg.activePeriod)}/${encodeURIComponent(String(wCfg.year))}" style="text-decoration:none">Предпросмотр: ${e(wMeta.title)}</a>
         </div>
       </div>
 
       <div class="aw-card">
         <h3><span>Быстрый предпросмотр любого сезона (только для админа)</span></h3>
         <div class="row" style="gap:8px;flex-wrap:wrap">
-          ${PERIOD_LABELS.map((p) => `<a class="btn alt sm" href="#/wrapped/period/${p.id}/${encodeURIComponent(String(wCfg.year))}" style="text-decoration:none">${e(p.title)}</a>`).join("")}
+          ${PERIOD_LABELS.map((p) => `<a class="btn alt sm" href="/wrapped/period/${p.id}/${encodeURIComponent(String(wCfg.year))}" style="text-decoration:none">${e(p.title)}</a>`).join("")}
         </div>
       </div>`;
     } else if (ADMIN_STATE.subtab === "overview") {
@@ -544,7 +545,7 @@ async function renderAdminPlatformStatsTab(host: HTMLElement, helpers: Analytics
         </div>
         <div class="row" style="gap:8px">
           <button type="button" class="btn alt sm" id="aw_open_ctrl_btn">Настроить запуск</button>
-          <a class="btn sm" href="#/wrapped" style="text-decoration:none;background:#f0c419;color:#0d2f21">Предпросмотр</a>
+          <a class="btn sm" href="/wrapped" style="text-decoration:none;background:#f0c419;color:#0d2f21">Предпросмотр</a>
         </div>
       </div>
 
@@ -753,7 +754,7 @@ async function renderAdminPlatformStatsTab(host: HTMLElement, helpers: Analytics
             <div style="background:var(--soft);padding:10px;border-radius:8px"><span class="muted small">Очков в прогнозах</span><div style="font-weight:800;font-size:18px">${fmtNum(data.predictions?.pointsAwarded)}</div></div>
           </div>
           ${data.league?.highestScoring ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px">
-            <b>Самый результативный матч:</b> <a href="#/match/${e(data.league.highestScoring.id)}">${e(data.league.highestScoring.homeName)} ${e(data.league.highestScoring.score)} ${e(data.league.highestScoring.awayName)}</a> (${data.league.highestScoring.total} голов)
+            <b>Самый результативный матч:</b> <a href="/match/${e(data.league.highestScoring.id)}">${e(data.league.highestScoring.homeName)} ${e(data.league.highestScoring.score)} ${e(data.league.highestScoring.awayName)}</a> (${data.league.highestScoring.total} голов)
           </div>` : ""}
         </div>
 
@@ -782,7 +783,7 @@ async function renderAdminPlatformStatsTab(host: HTMLElement, helpers: Analytics
             <div class="aw-head-sub">Живые игроки · Telegram-бот · Рассылки · Управление выпуском итогов · Сезон ${e(data.season || "")}</div>
           </div>
           <div class="row" style="gap:8px">
-            <a class="btn alt sm" href="#/preview-recovery" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.28);text-decoration:none">Экран сбоя входа</a>
+            <a class="btn alt sm" href="/preview-recovery" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.28);text-decoration:none">Экран сбоя входа</a>
             <button type="button" class="btn alt sm" id="aw_refresh_btn" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.28)">Обновить</button>
           </div>
         </div>
@@ -869,13 +870,13 @@ async function renderAdminPlatformStatsTab(host: HTMLElement, helpers: Analytics
     host.querySelectorAll("[data-aw-wrap-team]").forEach((b) => {
       (b as HTMLButtonElement).onclick = () => {
         const tid = (b as HTMLButtonElement).dataset.awWrapTeam || "";
-        window.location.hash = `#/wrapped/team/${encodeURIComponent(tid)}`;
+        navigateApp(`/wrapped/team/${encodeURIComponent(tid)}`);
       };
     });
     host.querySelectorAll("[data-aw-wrap-tg]").forEach((b) => {
       (b as HTMLButtonElement).onclick = () => {
         const tg = (b as HTMLButtonElement).dataset.awWrapTg || "";
-        window.location.hash = `#/wrapped/tg/${encodeURIComponent(tg)}`;
+        navigateApp(`/wrapped/tg/${encodeURIComponent(tg)}`);
       };
     });
   };
@@ -1060,7 +1061,7 @@ async function renderWrappedPage(
           <div style="font-size:13px;font-weight:700;color:${PERIOD_ACCENT[pid]}">VRPL</div>
           <h1 style="font:800 28px Unbounded,sans-serif;margin:0;text-wrap:balance">${e(data.config?.periodTitle || "Итоги")} скоро откроются</h1>
           <p style="font-size:15px;line-height:1.5;color:rgba(235,245,239,0.9);margin:0">${e(data.message || "Администратор запустит выпуск в нужный момент.")}</p>
-          <a href="#/" class="btn" style="background:${PERIOD_ACCENT[pid]};color:#0b1f16;text-decoration:none;margin-top:8px;min-height:44px;display:inline-flex;align-items:center">Вернуться на главную</a>
+          <a href="/" class="btn" style="background:${PERIOD_ACCENT[pid]};color:#0b1f16;text-decoration:none;margin-top:8px;min-height:44px;display:inline-flex;align-items:center">Вернуться на главную</a>
         </div>
       </div>
     `);
@@ -1340,7 +1341,7 @@ async function renderWrappedPage(
   };
 
   const onKey = (ev: KeyboardEvent) => {
-    if (!app.isConnected || !location.hash.startsWith("#/wrapped")) return;
+    if (!app.isConnected || !isAppRoutePrefix("/wrapped")) return;
     if (ev.key === "ArrowRight") go(idx === slides.length - 1 ? 0 : idx + 1);
     else if (ev.key === "ArrowLeft") go(idx - 1);
     else if (ev.key === " ") {
@@ -1365,7 +1366,7 @@ async function renderWrappedPage(
     setHtml(app, `
       <div class="wr-page" style="--wr-accent:${accent}">
         <div class="wr-topbar">
-          <a href="#/" class="wr-back">← На главную</a>
+          <a href="/" class="wr-back">← На главную</a>
           <div class="wr-top-info">${e(data.period?.title || "Итоги")} · ${e(data.period?.dateLabel || data.year)}${data.isAdminPreview ? " · Предпросмотр админа" : ""}</div>
         </div>
 
@@ -1501,7 +1502,7 @@ async function renderWrappedPage(
       (b as HTMLButtonElement).onclick = () => {
         const pid = (b as HTMLButtonElement).dataset.wrPeriod || "year";
         const suffix = club?.id ? `?team=${encodeURIComponent(club.id)}` : "";
-        window.location.hash = `#/wrapped/period/${encodeURIComponent(pid)}/${encodeURIComponent(String(data.year))}${suffix}`;
+        navigateApp(`/wrapped/period/${encodeURIComponent(pid)}/${encodeURIComponent(String(data.year))}${suffix}`);
       };
     });
 
@@ -1509,9 +1510,9 @@ async function renderWrappedPage(
     if (clubSel) {
       clubSel.onchange = () => {
         const v = clubSel.value;
-        window.location.hash = v
-          ? `#/wrapped/team/${encodeURIComponent(v)}`
-          : `#/wrapped/period/${encodeURIComponent(periodId)}/${encodeURIComponent(String(data.year))}`;
+        navigateApp(v
+          ? `/wrapped/team/${encodeURIComponent(v)}`
+          : `/wrapped/period/${encodeURIComponent(periodId)}/${encodeURIComponent(String(data.year))}`);
       };
     }
 

@@ -336,7 +336,7 @@ async function renderFanAwardsPage(host: HTMLElement, helpers: FanAwardsHelpers)
                     </div>
 
                     <div class="fa-card-foot">
-                      ${n.matchId ? `<a class="small" href="#/match/${encodeURIComponent(n.matchId)}" style="color:#1d4ed8;font-weight:700">Открыть матч →</a>` : `<span class="small muted">${n.isWinner ? "Официальный победитель" : ""}</span>`}
+                      ${n.matchId ? `<a class="small" href="/match/${encodeURIComponent(n.matchId)}" style="color:#1d4ed8;font-weight:700">Открыть матч →</a>` : `<span class="small muted">${n.isWinner ? "Официальный победитель" : ""}</span>`}
                       ${isMine
                         ? `<span class="tag" style="background:#dcfce7;color:#166534;font-weight:800">✅ Ваш голос</span>`
                         : catData.myVoteNomineeId

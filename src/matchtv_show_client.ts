@@ -1,4 +1,5 @@
 import { replaceSafeHtml, setHtml } from "./safe_dom.ts";
+import { navigateApp } from "./router_utils.ts";
 declare global {
   interface Window {
     __RPL_MATCHTV__?: {
@@ -1121,7 +1122,7 @@ async function renderMatchTvPage(appEl: HTMLElement) {
             ${predObj ? `
               <div class="tv-pred-inline">
                 <div style="font-size:13.5px">
-                  <b>Прогноз:</b> <a href="#/match/${e(predObj.fixtureId)}" style="font-weight:600">${e(predObj.homeName)} — ${e(predObj.awayName)}</a>
+                  <b>Прогноз:</b> <a href="/match/${e(predObj.fixtureId)}" style="font-weight:600">${e(predObj.homeName)} — ${e(predObj.awayName)}</a>
                   <span class="muted"> · ${e(predObj.scenarioTitle)}</span>
                 </div>
                 <span class="tv-score-box">${e(predObj.predictedScore)}</span>
@@ -1183,7 +1184,7 @@ async function renderMatchTvPage(appEl: HTMLElement) {
                     <div style="padding:16px;background:var(--soft);border:1px solid var(--line);border-radius:12px">
                       <div class="row sp" style="gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)">
                         <div>
-                          <div style="font-weight:700;font-size:15.5px"><a href="#/match/${e(head.fixtureId)}">${e(head.homeName)} — ${e(head.awayName)}</a></div>
+                          <div style="font-weight:700;font-size:15.5px"><a href="/match/${e(head.fixtureId)}">${e(head.homeName)} — ${e(head.awayName)}</a></div>
                           <div class="small muted">${e(head.compLabel)} · ${e(head.matchDate)}${head.matchTime ? ` ${e(head.matchTime)}` : ""}</div>
                         </div>
                         ${settledSample ? `<span class="tv-score-box" style="background:var(--ink);color:#fff">Итог: ${e(settledSample.resultScore)}</span>` : `<span class="small muted">${fxPreds.length} эксперт(ов)</span>`}
@@ -1404,7 +1405,7 @@ async function renderMatchTvPage(appEl: HTMLElement) {
         if (typeof APP.openAdminTab === "function") {
           APP.openAdminTab("tv");
         } else {
-          location.hash = "#/admin";
+          navigateApp("/admin");
         }
       };
     }
@@ -1519,7 +1520,7 @@ async function renderAdminTvTab(ab: HTMLElement, _ov: any, _re: () => void) {
               ${doubleInfo.isDoubleRoundDay ? `<b style="color:#b45309"> Сегодня двойной игровой день.</b>` : ""}
             </div>
           </div>
-          <a class="btn sm alt" href="#/tv" style="text-decoration:none">Открыть страницу «ТВ»</a>
+          <a class="btn sm alt" href="/tv" style="text-decoration:none">Открыть страницу «ТВ»</a>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px">
@@ -1621,7 +1622,7 @@ async function renderAdminTvTab(ab: HTMLElement, _ov: any, _re: () => void) {
                   ${ep.focusedRoundTitle ? ` · <b>${e(ep.focusedRoundTitle)}</b>` : ""}
                   <div class="small muted">${e(ep.dedicationTitle || "")}${Array.isArray(ep.castNames) && ep.castNames.length ? ` · В студии: ${e(ep.castNames.join(", "))}` : ""}</div>
                 </div>
-                <a class="btn sm alt" href="#/tv" style="text-decoration:none;white-space:nowrap">К выпускам</a>
+                <a class="btn sm alt" href="/tv" style="text-decoration:none;white-space:nowrap">К выпускам</a>
               </div>
             `).join("")}
           </div>

@@ -545,7 +545,7 @@ async function renderClubCampsTab(
                       <button type="button" class="btn alt" data-trn-decline="${esc(trn.id)}">Отказаться</button>
                     ` : st === "accepted" ? `
                       <button type="button" class="btn alt sm" data-trn-accept="${esc(trn.id)}">Изменить логистику / состав</button>
-                      ${(trn.status === "scheduled" || trn.status === "finished") ? `<a href="#/tournaments/${esc(trn.id)}" class="btn sm">Таблица и матчи</a>` : ""}
+                      ${(trn.status === "scheduled" || trn.status === "finished") ? `<a href="/tournaments/${esc(trn.id)}" class="btn sm">Таблица и матчи</a>` : ""}
                     ` : ""}
                   </div>
                 </div>
@@ -1680,7 +1680,7 @@ async function renderAdminTournamentsTab(
               <div class="row" style="gap:6px;flex-wrap:wrap">
                 ${accepted.length >= minT ? `<button type="button" class="btn sm" data-tngen="${esc(tr.id)}" data-tndone="${Number(tr.doneCount || 0)}">${tr.status === "scheduled" || tr.status === "finished" ? "Пересобрать расписание" : "Сформировать расписание"}</button>` : ""}
                 ${tr.status === "scheduled" ? `<button type="button" class="btn alt sm" data-tnadv="${esc(tr.id)}" title="Проверить завершённость раунда и создать следующий этап">Обновить этап</button>` : ""}
-                ${(tr.status === "scheduled" || tr.status === "finished") ? `<a href="#/tournaments/${esc(tr.id)}" class="btn alt sm">Открыть турнир</a>` : ""}
+                ${(tr.status === "scheduled" || tr.status === "finished") ? `<a href="/tournaments/${esc(tr.id)}" class="btn alt sm">Открыть турнир</a>` : ""}
                 <button type="button" class="btn alt sm" style="color:#b91c1c" data-tndel="${esc(tr.id)}">Удалить</button>
               </div>
             </div>
@@ -2284,7 +2284,7 @@ function renderTournamentStandingsTableHtml(rows: any[], hasShootoutPoints: bool
               <td>
                 <div class="row" style="gap:6px;align-items:center">
                   ${r.logo ? `<img src="${esc(r.logo)}" alt="" style="width:20px;height:20px;object-fit:contain">` : ""}
-                  <a href="#/team/${esc(r.id)}"><b>${esc(r.name)}</b></a>
+                  <a href="/team/${esc(r.id)}"><b>${esc(r.name)}</b></a>
                   ${r.zoneLabel ? `<span class="tag sm" style="font-size:10.5px">${esc(r.zoneLabel)}</span>` : ""}
                 </div>
               </td>
@@ -2335,7 +2335,7 @@ function renderPlayoffBracketSectionHtml(fxList: any[], teamNameFn: (id: string)
                     : m.status === "live" ? "LIVE" : fmtDateRu(m.gameDate || m.date)
                 ).join(" · ");
                 return `
-                  <a href="#/match/${esc(fFirst.id)}" class="cmp-bracket-card">
+                  <a href="/match/${esc(fFirst.id)}" class="cmp-bracket-card">
                     <div class="row sp" style="font-size:13px;font-weight:700">
                       <span>${esc(hName)} — ${esc(aName)}</span>
                     </div>
@@ -2416,7 +2416,7 @@ async function renderPublicTournamentsPage(
 
       ${trns.length > 1 ? `
         <div class="tabs">
-          ${trns.map((t) => `<a href="#/tournaments/${esc(t.id)}" class="btn alt sm ${t.id === activeTrn.id ? "on" : ""}" style="${t.id === activeTrn.id ? "background:var(--deep);color:#fff" : ""}">${t.pauseType === "winter" ? "❄️" : "☀️"} ${esc(t.name)}</a>`).join("")}
+          ${trns.map((t) => `<a href="/tournaments/${esc(t.id)}" class="btn alt sm ${t.id === activeTrn.id ? "on" : ""}" style="${t.id === activeTrn.id ? "background:var(--deep);color:#fff" : ""}">${t.pauseType === "winter" ? "❄️" : "☀️"} ${esc(t.name)}</a>`).join("")}
         </div>
       ` : ""}
 
@@ -2521,7 +2521,7 @@ async function renderPublicTournamentsPage(
                           const fRealD = f.realDate || f.gameDate || f.date;
                           const fRealT = f.realTime || f.time || "";
                           return `
-                            <a href="#/match/${esc(f.id)}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fbfdfc;color:inherit;text-decoration:none">
+                            <a href="/match/${esc(f.id)}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fbfdfc;color:inherit;text-decoration:none">
                               <div>
                                 <div class="small muted">
                                   ${fmtDateRu(fRealD)} ${esc(fRealT)} МСК${f.postponed ? " · перенос" : ""}
@@ -2548,7 +2548,7 @@ async function renderPublicTournamentsPage(
           ` : Array.isArray(fxList) && fxList.length ? `
             <div style="display:flex;flex-direction:column;gap:8px">
               ${fxList.map((f: any) => `
-                <a href="#/match/${esc(f.id)}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;text-decoration:none">
+                <a href="/match/${esc(f.id)}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;text-decoration:none">
                   <div>
                     <div class="small muted">${esc(f.label || `${f.round}-й тур`)} · ${fmtDateRu(f.realDate || f.gameDate || f.date)} ${esc(f.realTime || f.time || "")} МСК</div>
                     <div style="font-weight:700;margin-top:2px">${esc(f.homeName || helpers.teamName(f.home))} — ${esc(f.awayName || helpers.teamName(f.away))}</div>
@@ -2607,7 +2607,7 @@ async function renderPublicTournamentsPage(
                   Матчей сыграно: <b>${st.totalMatchesDone || 0}</b> · Голов: <b>${st.totalGoals || 0}</b> (${st.avgGoalsPerMatch || 0} в среднем) · 🟨 ${st.totalYellows || 0} · 🟥 ${st.totalReds || 0}
                 </div>
               </div>
-              <a href="#/leaders/ind/${encodeURIComponent(activeTrn.compId)}" class="btn alt sm">📈 Полная статистика и аналитика</a>
+              <a href="/leaders/ind/${encodeURIComponent(activeTrn.compId)}" class="btn alt sm">📈 Полная статистика и аналитика</a>
             </div>
             <div class="cmp-group-grid">
               ${renderLeaderBox("⚽ Бомбардиры", scorers, (r) => `${r.g} г.`, (r) => `${r.m} м · xG ${r.xg}`, "Голов пока нет")}
@@ -2643,7 +2643,7 @@ async function renderPublicTournamentsPage(
                           <td class="l">
                             <div class="row" style="gap:6px;align-items:center">
                               ${t.teamLogo ? `<img src="${esc(t.teamLogo)}" alt="" style="width:18px;height:18px;object-fit:contain">` : ""}
-                              <a href="#/team/${esc(t.tid)}"><b>${esc(t.teamName)}</b></a>
+                              <a href="/team/${esc(t.tid)}"><b>${esc(t.teamName)}</b></a>
                             </div>
                           </td>
                           <td>${t.m}</td>

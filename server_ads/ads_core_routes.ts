@@ -218,8 +218,8 @@ export function registerAdsCoreRoutes(app: Express, ctx: AdServerContext) {
     pruneAdSessions();
     const blockKey = String(req.body?.blockKey || '').trim();
     const def = ADSGRAM_BLOCKS.find((b) => b.key === blockKey);
-    const actor = resolveActor(req);
     const hints = extractTgHintsFromReq(ctx, req);
+    const actor = resolveActor(req);
     const tgId = String(hints.tgId || '').replace(/[^0-9]/g, '');
 
     const failStart = (
@@ -466,8 +466,8 @@ export function registerAdsCoreRoutes(app: Express, ctx: AdServerContext) {
     const detail = String(req.body?.detail || '').trim().slice(0, 220);
     const sessionToken = String(req.body?.sessionToken || '').trim();
     const s = sessionToken ? adSessions.get(sessionToken) : undefined;
-    const actor = resolveActor(req);
     const hints = extractTgHintsFromReq(ctx, req);
+    const actor = resolveActor(req);
     const tgId = String(hints.tgId || s?.tgId || '').replace(/[^0-9]/g, '');
     if (detail) {
       const cnt = getMemBlockCounter(blockKey || s?.blockKey || '__unknown__');
@@ -503,8 +503,8 @@ export function registerAdsCoreRoutes(app: Express, ctx: AdServerContext) {
     const db = ctx.getDb();
     const token = String(req.body?.sessionToken || '').trim();
     const s = adSessions.get(token);
-    const actor = resolveActor(req);
     const hints = extractTgHintsFromReq(ctx, req);
+    const actor = resolveActor(req);
     const fallbackTgId = String(hints.tgId || '').replace(/[^0-9]/g, '');
 
     if (!s) {
@@ -975,23 +975,27 @@ export function registerAdsCoreRoutes(app: Express, ctx: AdServerContext) {
 
   app.post('/api/auth/telegram', (req: any, res) => {
     const db = ctx.getDb();
-    const parsed = verifyAndParseTelegramAuth(db, req.body?.initData, req.body?.user, req.headers, ctx.getTgBotToken?.());
-    if (!parsed) {
-      return ctx.fail(res, 'Данные Telegram не переданы');
+    const parsed = verifyAndParseTelegramAuth(
+      db,
+      req.body?.initData || req.body?.tgInitData,
+      undefined,
+      req.headers,
+      ctx.getTgBotToken?.()
+    );
+    if (!parsed || !parsed.verified) {
+      return res.status(401).json({ ok: 0, error: 'Недействительная или неподтверждённая подпись Telegram' });
     }
+    req.__verifiedTgAuth = parsed;
     const tgKey = `tg_${parsed.tgId}`;
     db.telegramUsers ||= {};
-    const existingTgUser = db.telegramUsers[tgKey];
-    if (!existingTgUser || !existingTgUser.verified || parsed.verified) {
-      db.telegramUsers[tgKey] = {
-        tgId: parsed.tgId,
-        displayName: parsed.displayName,
-        username: parsed.username,
-        photoUrl: parsed.photoUrl,
-        verified: parsed.verified,
-        updatedAt: new Date().toISOString(),
-      };
-    }
+    db.telegramUsers[tgKey] = {
+      tgId: parsed.tgId,
+      displayName: parsed.displayName,
+      username: parsed.username,
+      photoUrl: parsed.photoUrl,
+      verified: true,
+      updatedAt: new Date().toISOString(),
+    };
 
     db.telegramClubLinks ||= {};
     let activeTeamId: string | null = null;
@@ -1024,7 +1028,7 @@ export function registerAdsCoreRoutes(app: Express, ctx: AdServerContext) {
     ctx.save(["telegramUsers", "telegramClubLinks", "ownerProfiles"]);
     res.json({
       ok: 1,
-      verified: parsed.verified,
+      verified: true,
       telegramUser: db.telegramUsers[tgKey],
       spectatorProfile: specProf,
       linkedTeamId: activeTeamId,
@@ -1032,9 +1036,9 @@ export function registerAdsCoreRoutes(app: Express, ctx: AdServerContext) {
   });
 
   app.get('/api/profile', (req: any, res) => {
-    const actor = resolveActor(req);
     const db = ctx.getDb();
     const hints = extractTgHintsFromReq(ctx, req);
+    const actor = resolveActor(req);
     const prof = ensureOwnerProfile(ctx, actor.actorKey, hints.name, hints.photo, {
       tgId: hints.tgId,
       username: hints.username,
@@ -1092,9 +1096,9 @@ export function registerAdsCoreRoutes(app: Express, ctx: AdServerContext) {
   });
 
   app.post('/api/profile', (req: any, res) => {
-    const actor = resolveActor(req);
     const db = ctx.getDb();
     const hints = extractTgHintsFromReq(ctx, req);
+    const actor = resolveActor(req);
     const prof = ensureOwnerProfile(ctx, actor.actorKey, hints.name, hints.photo, {
       tgId: hints.tgId,
       username: hints.username,

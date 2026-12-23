@@ -640,7 +640,7 @@ ${buildVerificationAndMetrikaTags(cfg)}
       <a href="/predictions"${opts.canonicalPath === "/predictions" ? ' class="on"' : ""}>Прогнозы</a>
       <a href="/guide"${opts.canonicalPath.startsWith("/guide") ? ' class="on"' : ""}>Гайд</a>
     </nav>
-    <a class="seo-cta" href="/#/">Открыть симулятор</a>
+    <a class="seo-cta" href="/">Открыть симулятор</a>
   </div>
 </header>
 <main class="seo-main">
@@ -674,27 +674,227 @@ ${buildVerificationAndMetrikaTags(cfg)}
 </html>`;
 }
 
-function injectIntoIndexHtml(rawHtml: string, ctx: SeoServerContext, req: Request): string {
+interface SpaRouteMeta {
+  canonicalPath: string;
+  title?: string;
+  description?: string;
+  ogImageUrl?: string;
+  robots?: string;
+}
+
+function resolveSpaRouteMeta(ctx: SeoServerContext, req: Request): SpaRouteMeta {
+  const rawPath = String(req.path || "/").split("?")[0] || "/";
+  const cleanPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : "/";
   const baseUrl = resolveSiteUrl(ctx, req);
-  const canonicalUrl = `${baseUrl}/`;
-  const ogImg = `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`;
+  const stats = getStatsSnapshot(ctx);
+  const parts = cleanPath.split("/").filter(Boolean);
+  const seg0 = (parts[0] || "").toLowerCase();
+  const seg1 = parts[1] ? decodeURIComponent(parts[1]) : "";
+  const seg2 = parts[2] ? decodeURIComponent(parts[2]) : "";
+
+  if (cleanPath === "/" || cleanPath === "/index.html") {
+    return { canonicalPath: "/" };
+  }
+
+  if (seg0 === "match" && seg1) {
+    const f = stats.fixtures.find((x: any) => x && String(x.id) === seg1);
+    if (f) {
+      const hName = ctx.getTeamName?.(f.home) || stats.teams.find((t: any) => t.id === f.home)?.name || f.home || "Хозяева";
+      const aName = ctx.getTeamName?.(f.away) || stats.teams.find((t: any) => t.id === f.away)?.name || f.away || "Гости";
+      const comp = stats.comps.find((c: any) => c.id === f.comp);
+      const hasScore = f.status === "done" || f.status === "live";
+      const scoreStr = hasScore ? ` ${Number(f.hg ?? f.hs ?? f.homeScore ?? 0)}:${Number(f.ag ?? f.as ?? f.awayScore ?? 0)}` : "";
+      const statusLabel = f.status === "live" ? "LIVE · " : f.status === "done" ? "Итог · " : "";
+      const title = `${statusLabel}${hName} — ${aName}${scoreStr} | ${SITE_NAME}`;
+      const description = truncateText(
+        `${hName} — ${aName}${scoreStr}${comp ? ` (${comp.name})` : ""}${f.date ? `, ${f.date}` : ""}. LIVE-хронология, статистика xG, составы и интервью в ${SITE_NAME}.`,
+        165
+      );
+      return {
+        canonicalPath: `/match/${encodeURIComponent(seg1)}`,
+        title,
+        description,
+        ogImageUrl: f.comp ? `${baseUrl}/og/league/${encodeURIComponent(f.comp)}.png` : undefined,
+      };
+    }
+    return {
+      canonicalPath: `/match/${encodeURIComponent(seg1)}`,
+      title: `Матч — ${SITE_NAME}`,
+      description: `Подробная трансляция, статистика и составы матча в ${SITE_NAME}.`,
+    };
+  }
+
+  if (seg0 === "table") {
+    const comp = seg1 ? stats.comps.find((c: any) => c.id === seg1) : stats.comps.find((c: any) => c.id === "rpl");
+    if (comp) {
+      return {
+        canonicalPath: seg1 ? `/table/${encodeURIComponent(comp.id)}` : "/table",
+        title: `Таблица ${comp.name} — сезон ${stats.season} | ${SITE_NAME}`,
+        description: truncateText(`Актуальная турнирная таблица ${comp.name} (${stats.season}): очки, разница мячей, xPts и форма команд.`, 165),
+        ogImageUrl: `${baseUrl}/og/league/${encodeURIComponent(comp.id)}.png`,
+      };
+    }
+    return {
+      canonicalPath: "/table",
+      title: `Турнирные таблицы — ${SITE_NAME}`,
+      description: `Актуальные турнирные таблицы всех лиг и кубков сезона ${stats.season} в ${SITE_NAME}.`,
+    };
+  }
+
+  if (seg0 === "fixtures") {
+    const comp = seg1 ? stats.comps.find((c: any) => c.id === seg1) : null;
+    if (comp) {
+      const roundLabel = seg2 ? ` · ${seg2}` : "";
+      return {
+        canonicalPath: seg2
+          ? `/fixtures/${encodeURIComponent(comp.id)}/${encodeURIComponent(seg2)}`
+          : `/fixtures/${encodeURIComponent(comp.id)}`,
+        title: `Расписание ${comp.name}${roundLabel} — ${SITE_NAME}`,
+        description: truncateText(`Календарь и результаты ${comp.name}${roundLabel} в сезоне ${stats.season}: время матчей ИГРА и РЕАЛ, LIVE-счета.`, 165),
+        ogImageUrl: `${baseUrl}/og/league/${encodeURIComponent(comp.id)}.png`,
+      };
+    }
+    return {
+      canonicalPath: "/fixtures",
+      title: `Расписание и результаты — ${SITE_NAME}`,
+      description: `Календарь матчей, LIVE-трансляции и результаты сезона ${stats.season} в ${SITE_NAME}.`,
+    };
+  }
+
+  if (seg0 === "team" && seg1) {
+    const team = stats.teams.find((t: any) => t.id === seg1);
+    if (team) {
+      const comp = stats.comps.find((c: any) => c.id === team.comp);
+      return {
+        canonicalPath: `/team/${encodeURIComponent(team.id)}`,
+        title: `${team.name} — статистика и состав | ${SITE_NAME}`,
+        description: truncateText(`Статистика клуба ${team.name}${comp ? ` (${comp.name})` : ""}: матчи, голы, xG, игроки и результаты сезона ${stats.season}.`, 165),
+        ogImageUrl: `${baseUrl}/og/club/${encodeURIComponent(team.id)}.png`,
+      };
+    }
+  }
+
+  const staticSpaMap: Record<string, { title: string; description: string; robots?: string; canonicalPath?: string }> = {
+    leaders: {
+      title: `Статистика и лидеры — ${SITE_NAME}`,
+      description: `Бомбардиры, ассистенты, вратари, рейтинг xG, Fair Play и лидеры сезона ${stats.season} в ${SITE_NAME}.`,
+    },
+    "fair-play": {
+      title: `Рейтинг Fair Play — ${SITE_NAME}`,
+      description: `Таблица честной игры Fair Play, карточки и дисциплина клубов в сезоне ${stats.season}.`,
+    },
+    "peoples-rating": {
+      title: `Народный рейтинг — ${SITE_NAME}`,
+      description: `Голосование болельщиков и народный рейтинг клубов, игроков и тренеров ${SITE_NAME}.`,
+    },
+    transfers: {
+      title: `Трансферы и рынок — ${SITE_NAME}`,
+      description: `Все переходы, аренды, суммы сделок и трансферные слухи сезона ${stats.season} в ${SITE_NAME}.`,
+    },
+    predictions: {
+      title: `Лига прогнозов на тур — ${SITE_NAME}`,
+      description: `Бесплатная лига прогнозов ${SITE_NAME}: 5 монет на старте, 5 групп рынков и 4 таблицы лидеров.`,
+      canonicalPath: "/predictions",
+    },
+    awards: {
+      title: `Симпатии и награды болельщиков — ${SITE_NAME}`,
+      description: `Голосование болельщиков за лучшие моменты, игроков, тренеров и клубы в ${SITE_NAME}.`,
+    },
+    wrapped: {
+      title: `Итоги сезона — ${SITE_NAME}`,
+      description: `Интерактивные итоги сезона ${stats.season}: главные матчи, рекорды и личная статистика.`,
+    },
+    tv: {
+      title: `Матч ТВ и студия — ${SITE_NAME}`,
+      description: `Студийные разборы туров, шоу «Матч ТВ», прогнозы экспертов и обзоры в ${SITE_NAME}.`,
+    },
+    national: {
+      title: `Сборная России — ${SITE_NAME}`,
+      description: `Составы основной и молодёжной сборных России U21, матчи и голосование болельщиков.`,
+    },
+    tournaments: {
+      title: `Сборы и турниры — ${SITE_NAME}`,
+      description: `Межсезонные сборы, товарищеские турниры и регистрация пользовательских клубов в ${SITE_NAME}.`,
+    },
+    draw: {
+      title: `Жеребьёвка LIVE — ${SITE_NAME}`,
+      description: `Прямой эфир жеребьёвки турниров Кубка России и сборов в ${SITE_NAME}.`,
+    },
+    stadiums: {
+      title: `Каталог стадионов — ${SITE_NAME}`,
+      description: `Интерактивный каталог стадионов ${SITE_NAME}: города, вместимость, газон и домашние клубы.`,
+      canonicalPath: "/stadiums",
+    },
+    guide: {
+      title: `Гайд и правила игры — ${SITE_NAME}`,
+      description: `Интерактивное руководство по ${SITE_NAME}: роли, дедлайны, лимит 12+7, прогнозы и управление клубом.`,
+      canonicalPath: seg1 && GUIDE_SECTIONS[seg1.toLowerCase()] ? `/guide/${encodeURIComponent(seg1.toLowerCase())}` : "/guide",
+    },
+    regulations: {
+      title: `Регламент турниров — ${SITE_NAME}`,
+      description: `Правила и регламент соревнований, лимит 12+7 и дедлайны в ${SITE_NAME}.`,
+      canonicalPath: "/guide/leagues",
+    },
+    club: {
+      title: `Кабинет владельца клуба — ${SITE_NAME}`,
+      description: `Управление футбольным клубом в ${SITE_NAME}.`,
+      robots: "noindex, nofollow",
+    },
+    admin: {
+      title: `Административная панель — ${SITE_NAME}`,
+      description: `Служебный раздел ${SITE_NAME}.`,
+      robots: "noindex, nofollow",
+    },
+    login: {
+      title: `Вход по коду клуба — ${SITE_NAME}`,
+      description: `Вход в кабинет владельца клуба ${SITE_NAME}.`,
+      robots: "noindex, nofollow",
+    },
+    weather: {
+      title: `Погода городов — ${SITE_NAME}`,
+      description: `Служебный раздел ${SITE_NAME}.`,
+      robots: "noindex, nofollow",
+    },
+  };
+
+  const mapped = staticSpaMap[seg0];
+  if (mapped) {
+    return {
+      canonicalPath: mapped.canonicalPath || cleanPath,
+      title: mapped.title,
+      description: mapped.description,
+      robots: mapped.robots,
+    };
+  }
+
+  return { canonicalPath: "/" };
+}
+
+function injectIntoIndexHtml(rawHtml: string, ctx: SeoServerContext, req: Request, meta?: SpaRouteMeta): string {
+  const baseUrl = resolveSiteUrl(ctx, req);
+  const routeMeta = meta || resolveSpaRouteMeta(ctx, req);
+  const canonicalPath = routeMeta.canonicalPath || "/";
+  const canonicalUrl = `${baseUrl}${canonicalPath}`;
+  const pageTitle = routeMeta.title || SITE_TITLE;
+  const pageDesc = routeMeta.description || SITE_DESCRIPTION;
+  const ogImg = routeMeta.ogImageUrl || `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`;
   const cfg = getSeoConfig(ctx);
   const jsonLd = buildHomeJsonLd(ctx, baseUrl);
   const ssrMain = buildHomeCrawlableMainHtml(ctx, baseUrl);
 
   let html = rawHtml;
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escHtml(SITE_TITLE)}</title>`);
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escHtml(pageTitle)}</title>`);
   html = html.replace(
     /<meta\s+name="description"[^>]*>/i,
-    `<meta name="description" content="${escHtml(SITE_DESCRIPTION)}" />`
+    `<meta name="description" content="${escHtml(pageDesc)}" />`
   );
   html = html.replace(
     /<meta\s+property="og:title"[^>]*>/i,
-    `<meta property="og:title" content="${escHtml(SITE_TITLE)}" />`
+    `<meta property="og:title" content="${escHtml(pageTitle)}" />`
   );
   html = html.replace(
     /<meta\s+property="og:description"[^>]*>/i,
-    `<meta property="og:description" content="${escHtml(SITE_DESCRIPTION)}" />`
+    `<meta property="og:description" content="${escHtml(pageDesc)}" />`
   );
   html = html.replace(
     /<meta\s+property="og:image"[^>]*>/i,
@@ -709,9 +909,23 @@ function injectIntoIndexHtml(rawHtml: string, ctx: SeoServerContext, req: Reques
     `<link rel="canonical" href="${escHtml(canonicalUrl)}" />`
   );
   html = html.replace(
+    /<meta\s+name="twitter:title"[^>]*>/i,
+    `<meta name="twitter:title" content="${escHtml(pageTitle)}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:description"[^>]*>/i,
+    `<meta name="twitter:description" content="${escHtml(pageDesc)}" />`
+  );
+  html = html.replace(
     /<meta\s+name="twitter:image"[^>]*>/i,
     `<meta name="twitter:image" content="${escHtml(ogImg)}" />`
   );
+  if (routeMeta.robots) {
+    html = html.replace(
+      /<meta\s+name="robots"[^>]*>/i,
+      `<meta name="robots" content="${escHtml(routeMeta.robots)}" />`
+    );
+  }
   html = html.replace(
     /<link\s+rel="alternate"\s+type="text\/plain"\s+title="LLM Context"[^>]*>/i,
     `<link rel="alternate" type="text/plain" title="LLM Context" href="${escHtml(baseUrl)}/llms.txt" />`
@@ -739,7 +953,7 @@ function injectIntoIndexHtml(rawHtml: string, ctx: SeoServerContext, req: Reques
     extraHeadParts.push(`<meta property="og:locale" content="ru_RU" />`);
   }
   if (!/<meta\s+name="robots"/i.test(html)) {
-    extraHeadParts.push(`<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />`);
+    extraHeadParts.push(`<meta name="robots" content="${escHtml(routeMeta.robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1")}" />`);
   }
   if (!/<meta\s+name="theme-color"/i.test(html)) {
     extraHeadParts.push(`<meta name="theme-color" content="#0d2f21" />`);
@@ -759,10 +973,12 @@ function injectIntoIndexHtml(rawHtml: string, ctx: SeoServerContext, req: Reques
   if (extraHeadParts.length > 0) {
     html = html.replace("</head>", `${extraHeadParts.join("\n")}\n</head>`);
   }
-  html = html.replace(
-    /<main\s+id="app">[\s\S]*?<\/main>/i,
-    `<main id="app">${ssrMain}</main>`
-  );
+  if (canonicalPath === "/") {
+    html = html.replace(
+      /<main\s+id="app">[\s\S]*?<\/main>/i,
+      `<main id="app">${ssrMain}</main>`
+    );
+  }
   return html;
 }
 
@@ -908,7 +1124,7 @@ function buildRssXml(ctx: SeoServerContext, baseUrl: string): string {
       const a = teamName(f.away);
       const sc = `${Number(f.hs ?? f.homeScore ?? 0)}:${Number(f.as ?? f.awayScore ?? 0)}`;
       const cName = compMap.get(f.comp) || f.comp || "Матч";
-      const link = `${baseUrl}/#/match/${encodeURIComponent(f.id)}`;
+      const link = `${baseUrl}/match/${encodeURIComponent(f.id)}`;
       const pubDate = new Date(f.finishedAt || f.realAt || f.date || Date.now()).toUTCString();
       const desc = `${cName}: ${h} ${sc} ${a}${f.round ? ` (тур ${f.round})` : ""}. Подробности, статистика xG и интервью лучшего игрока матча на сайте ${SITE_NAME}.`;
       return `    <item>
@@ -989,8 +1205,22 @@ export function registerSeoRoutes(ctx: SeoServerContext) {
       "Allow: /llms.txt",
       "Allow: /llms-full.txt",
       "Allow: /rss.xml",
+      "Allow: /table",
+      "Allow: /fixtures",
+      "Allow: /match/",
+      "Allow: /team/",
+      "Allow: /leaders",
+      "Allow: /transfers",
+      "Allow: /awards",
+      "Allow: /tv",
+      "Allow: /national",
+      "Allow: /tournaments",
+      "Allow: /draw",
+      "Allow: /wrapped",
       "Disallow: /api/",
       "Disallow: /admin",
+      "Disallow: /login",
+      "Disallow: /weather",
       "Disallow: /sw.js",
       "",
       ...aiBots.flatMap((bot) => [
@@ -1199,7 +1429,8 @@ ${body}
     }
   });
 
-  const handleGuide = (req: Request, res: Response) => {
+  const handleGuide = (req: Request, res: Response, next: () => void) => {
+    if (String(req.query.view || "") === "app") return serveIndexHtml(req, res, next);
     const rawSec = String(req.params.section || "start").toLowerCase().trim();
     const secKey = GUIDE_SECTIONS[rawSec] ? rawSec : "start";
     const sec = GUIDE_SECTIONS[secKey];
@@ -1237,7 +1468,7 @@ ${body}
           <h1>${escHtml(sec.title)}</h1>
           <p>${escHtml(sec.lead)}</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/guide/${encodeURIComponent(secKey)}">Открыть интерактивный гайд</a>
+            <a class="btn btn-gold" href="/guide/${encodeURIComponent(secKey)}?view=app">Открыть интерактивный гайд</a>
             <a class="btn btn-dark-alt" href="${escHtml(TG_BOT_URL)}" rel="noopener noreferrer">Запустить в Telegram</a>
           </div>
         </section>
@@ -1295,7 +1526,7 @@ ${body}
           <h1>Частые вопросы о VRPL</h1>
           <p>Конкретные ответы про участие в лиге прогнозов, управление клубом, дедлайны, регламент 12+7 и работу в Telegram Mini App.</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/guide/faq">Открыть в приложении</a>
+            <a class="btn btn-gold" href="/guide/faq?view=app">Открыть в приложении</a>
             <a class="btn btn-dark-alt" href="/guide">Полный гайд</a>
           </div>
         </section>
@@ -1331,7 +1562,7 @@ ${body}
           <h1>О проекте VRPL</h1>
           <p>Независимый интерактивный футбольный симулятор и сообщество любителей российского футбола. Версия платформы: ${escHtml(appVer)}, текущий сезон: ${escHtml(stats.season)}.</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/">Перейти в симулятор</a>
+            <a class="btn btn-gold" href="/">Перейти в симулятор</a>
             <a class="btn btn-dark-alt" href="${escHtml(TG_CHANNEL_URL)}" rel="noopener noreferrer">Канал ${escHtml(TG_CHANNEL_HANDLE)}</a>
           </div>
         </section>
@@ -1375,7 +1606,8 @@ ${body}
     res.status(200).send(html);
   });
 
-  app.get("/predictions", (req: Request, res: Response) => {
+  app.get("/predictions", (req: Request, res: Response, next) => {
+    if (String(req.query.view || "") === "app") return serveIndexHtml(req, res, next);
     const stats = getStatsSnapshot(ctx);
     const html = renderStaticPage(ctx, req, {
       canonicalPath: "/predictions",
@@ -1391,7 +1623,7 @@ ${body}
           <h1>Лига прогнозов на тур — сезон ${escHtml(stats.season)}</h1>
           <p>Соревнуйтесь с другими болельщиками без вложений и кода клуба: ставьте внутриигровые монеты на исходы, голы и статистику матчей до закрытия купона за 2 минуты до стартового свистка.</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/predictions">Открыть купон прогнозов</a>
+            <a class="btn btn-gold" href="/predictions?view=app">Открыть купон прогнозов</a>
             <a class="btn btn-dark-alt" href="${escHtml(TG_BOT_URL)}" rel="noopener noreferrer">Открыть в Telegram</a>
           </div>
         </section>
@@ -1460,7 +1692,7 @@ ${body}
           <h1>Турниры и таблицы — сезон ${escHtml(stats.season)}</h1>
           <p>Актуальные турнирные таблицы, результаты, ожидаемые очки (xPts) и календари всех лиг и кубков симулятора.</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/">Открыть LIVE-таблицы</a>
+            <a class="btn btn-gold" href="/table">Открыть LIVE-таблицы</a>
           </div>
         </section>
         <section class="card">
@@ -1529,8 +1761,8 @@ ${body}
           <h1>${escHtml(comp.name)} — сезон ${escHtml(stats.season)}</h1>
           <p>${comp.level ? `${escHtml(comp.level)}. ` : ""}Сыграно матчей: ${doneCount} из ${compFixtures.length}. Вся таблица и статистика ожидаемых очков (xPts) обновляются автоматически после каждого тура.</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/fixtures/${encodeURIComponent(comp.id)}">Расписание и LIVE</a>
-            <a class="btn btn-dark-alt" href="/#/table/${encodeURIComponent(comp.id)}">Интерактивная таблица</a>
+            <a class="btn btn-gold" href="/fixtures/${encodeURIComponent(comp.id)}">Расписание и LIVE</a>
+            <a class="btn btn-dark-alt" href="/table/${encodeURIComponent(comp.id)}">Интерактивная таблица</a>
           </div>
         </section>
         <section class="card">
@@ -1541,7 +1773,7 @@ ${body}
                   <thead><tr><th>#</th><th>Клуб</th><th class="num">И</th><th class="num">В</th><th class="num">Н</th><th class="num">П</th><th class="num">Мячи</th><th class="num">О</th><th class="num">xPts</th></tr></thead>
                   <tbody>${rowsHtml}</tbody>
                 </table></div>`
-              : `<p>Таблица появится после первых матчей и жеребьёвки турнира. Перейдите в <a href="/#/fixtures/${encodeURIComponent(comp.id)}">раздел расписания</a>.</p>`
+              : `<p>Таблица появится после первых матчей и жеребьёвки турнира. Перейдите в <a href="/fixtures/${encodeURIComponent(comp.id)}">раздел расписания</a>.</p>`
           }
         </section>
         ${renderShareBarHtml(leagueUrl, `${comp.name} (${stats.season}) — таблица и результаты в VRPL`, escHtml)}`,
@@ -1658,7 +1890,7 @@ ${body}
           <h1>${escHtml(team.name)}</h1>
           <p>${escHtml([comp?.name, team.city, stadium ? `Арена: ${stadium.name}` : ""].filter(Boolean).join(" · ") || `Участник симулятора ${SITE_NAME}`)}</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/team/${encodeURIComponent(team.id)}">Открыть статистику клуба</a>
+            <a class="btn btn-gold" href="/team/${encodeURIComponent(team.id)}">Открыть статистику клуба</a>
             ${comp ? `<a class="btn btn-dark-alt" href="/leagues/${encodeURIComponent(comp.id)}">Таблица: ${escHtml(comp.name)}</a>` : ""}
           </div>
         </section>
@@ -1712,7 +1944,8 @@ ${body}
     res.status(200).send(html);
   });
 
-  app.get("/stadiums", (req: Request, res: Response) => {
+  app.get("/stadiums", (req: Request, res: Response, next) => {
+    if (String(req.query.view || "") === "app") return serveIndexHtml(req, res, next);
     const stadiums = safeStadiums(ctx)
       .slice()
       .sort((a: any, b: any) => (Number(b.capacity) || 0) - (Number(a.capacity) || 0));
@@ -1740,7 +1973,7 @@ ${body}
           <h1>Каталог стадионов — ${stadiums.length} арен</h1>
           <p>Полная справочная база домашних арен клубов: вместимость, покрытие газона, наличие крыши и привязанные команды.</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/stadiums">Интерактивный каталог</a>
+            <a class="btn btn-gold" href="/stadiums?view=app">Интерактивный каталог</a>
           </div>
         </section>
         <section class="card">
@@ -1801,7 +2034,7 @@ ${body}
           <h1>${escHtml(stadium.name)}</h1>
           <p>${escHtml([stadium.city, stadium.address, stadium.category].filter(Boolean).join(" · ") || "Арена симулятора VRPL")}</p>
           <div class="seo-hero-actions">
-            <a class="btn btn-gold" href="/#/stadium/${encodeURIComponent(stadium.id)}">Открыть паспорт в приложении</a>
+            <a class="btn btn-gold" href="/stadiums?view=app">Открыть в приложении</a>
             <a class="btn btn-dark-alt" href="/stadiums">Все стадионы</a>
           </div>
         </section>
@@ -1886,11 +2119,12 @@ ${body}
     try {
       const now = Date.now();
       const baseUrl = resolveSiteUrl(ctx, req);
-      const cacheKey = `${templatePath}|${baseUrl}`;
+      const routeMeta = resolveSpaRouteMeta(ctx, req);
+      const cacheKey = `${templatePath}|${baseUrl}|${routeMeta.canonicalPath}|${routeMeta.title || ""}`;
       const skipCache = process.env.NODE_ENV === "test";
       let entry = skipCache ? undefined : rootHtmlCache.get(cacheKey);
       if (!entry || entry.mtimeMs !== tpl.mtimeMs || now - entry.builtAt >= ROOT_CACHE_TTL_MS) {
-        const enhanced = injectIntoIndexHtml(tpl.raw, ctx, req);
+        const enhanced = injectIntoIndexHtml(tpl.raw, ctx, req, routeMeta);
         const htmlBuf = Buffer.from(enhanced, "utf8");
         const gzipBuf = zlib.gzipSync(htmlBuf, { level: 6 });
         const etag = `W/"${htmlBuf.length.toString(16)}-${crypto.createHash("sha1").update(htmlBuf).digest("hex").slice(0, 12)}"`;
@@ -1931,6 +2165,7 @@ ${body}
   };
 
   app.get(["/", "/index.html"], serveIndexHtml);
+  app.get("/club", serveIndexHtml);
 
   return { serveIndexHtml };
 }

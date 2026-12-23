@@ -198,7 +198,7 @@ async function renderTeamStatsView(container: any, teamId: any, opts: any = {}) 
                 <div class="row sp" style="margin-top:10px;align-items:center">
                   <span class="muted small">Форма:</span>
                   <div class="ts-form-pills">
-                    ${ov.recentForm.map((f: any) => `<a href="#/match/${__cliCtx.e(f.id)}" data-ts-match-link class="ts-form-pill ${f.result}" style="text-decoration:none;cursor:pointer" title="Открыть матч: ${f.isHome ? 'Дома' : 'В гостях'} против ${__cliCtx.e(f.opponentName)} (${f.score}), xG ${f.xg}:${f.xga}">${f.result}</a>`).join('')}
+                    ${ov.recentForm.map((f: any) => `<a href="/match/${__cliCtx.e(f.id)}" data-ts-match-link class="ts-form-pill ${f.result}" style="text-decoration:none;cursor:pointer" title="Открыть матч: ${f.isHome ? 'Дома' : 'В гостях'} против ${__cliCtx.e(f.opponentName)} (${f.score}), xG ${f.xg}:${f.xga}">${f.result}</a>`).join('')}
                   </div>
                 </div>
               ` : ''}
@@ -451,7 +451,7 @@ async function renderTeamStatsView(container: any, teamId: any, opts: any = {}) 
                       <div class="muted" style="font-size:11px">${__cliCtx.e(m.compName || __cliCtx.compName(m.comp))}${m.label ? ` · ${__cliCtx.e(m.label)}` : ''}</div>
                     </td>
                     <td class="l" style="white-space:normal;min-width:230px">
-                      <a href="#/match/${__cliCtx.e(m.id)}" data-ts-match-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <a href="/match/${__cliCtx.e(m.id)}" data-ts-match-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">
                         <span style="display:inline-flex;align-items:center;gap:4px;${m.isHome && !m.intraSquad ? 'font-weight:700' : ''}">
                           ${hLogo ? `<img class="t-logo" src="${hLogo}" alt="" style="width:18px;height:18px"/>` : ''}
                           <span>${__cliCtx.e(hName)}</span>
@@ -466,7 +466,7 @@ async function renderTeamStatsView(container: any, teamId: any, opts: any = {}) 
                     <td class="muted small" style="white-space:nowrap">${xgDisplay}</td>
                     <td>${resBadge}</td>
                     <td style="text-align:right;white-space:nowrap">
-                      <a href="#/match/${__cliCtx.e(m.id)}" data-ts-match-link class="btn alt sm" style="text-decoration:none">Открыть →</a>
+                      <a href="/match/${__cliCtx.e(m.id)}" data-ts-match-link class="btn alt sm" style="text-decoration:none">Открыть →</a>
                     </td>
                   </tr>`;
                 }).join('')}

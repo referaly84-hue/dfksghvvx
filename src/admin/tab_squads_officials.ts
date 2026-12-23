@@ -1116,7 +1116,7 @@ export async function renderAdminSquadsOfficialsTab(rt: AdminTabRuntime): Promis
               return `<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#f8fafc">
                 <div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">
                   <div>
-                    <a href="#/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep)">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}
+                    <a href="/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep)">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}
                     <span class="small muted" style="margin-left:6px">${__cliCtx.e(__cliCtx.fmtD(h.date || ''))} · ${__cliCtx.e(h.label || h.comp)}</span>
                   </div>
                   <div class="row" style="gap:6px">
@@ -1138,7 +1138,7 @@ export async function renderAdminSquadsOfficialsTab(rt: AdminTabRuntime): Promis
               <div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
                 <div>
                   <div>
-                    <a href="#/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep);font-size:15px">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}
+                    <a href="/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep);font-size:15px">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}
                   </div>
                   <div class="small muted" style="margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
                     <span>${__cliCtx.e(__cliCtx.fmtD(h.date || ''))}${h.time ? ` ${__cliCtx.e(h.time)}` : ''} · ${__cliCtx.e(h.label || h.comp)}</span>
@@ -1188,7 +1188,7 @@ export async function renderAdminSquadsOfficialsTab(rt: AdminTabRuntime): Promis
               <div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
                 <div>
                   <div>
-                    <a href="#/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep);font-size:15px">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}
+                    <a href="/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep);font-size:15px">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}
                   </div>
                   <div class="small muted" style="margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
                     <span>${__cliCtx.e(__cliCtx.fmtD(h.date || ''))}${h.time ? ` ${__cliCtx.e(h.time)}` : ''} · ${__cliCtx.e(h.label || h.comp)}</span>
@@ -1265,7 +1265,7 @@ export async function renderAdminSquadsOfficialsTab(rt: AdminTabRuntime): Promis
                   <div class="small muted">${__cliCtx.e(h.label || h.comp)}</div>
                 </td>
                 <td class="l" style="white-space:normal;min-width:210px">
-                  <div><a href="#/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep)">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}</div>
+                  <div><a href="/match/${h.fid}" data-close-modal="1" style="font-weight:700;color:var(--deep)">${__cliCtx.e(h.homeName)} — ${__cliCtx.e(h.awayName)}</a> · ${scoreTxt}</div>
                   <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
                     ${tierBadge(h.tier, h.tierReason)}
                     <span class="small muted">${__cliCtx.e(h.tierReason || '')}</span>
@@ -1766,7 +1766,7 @@ export async function renderAdminSquadsOfficialsTab(rt: AdminTabRuntime): Promis
               return `<div class="row sp" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;gap:8px;flex-wrap:wrap">
                 <div style="min-width:220px;flex:1">
                   <div class="small muted">${__cliCtx.e(__cliCtx.fmtD(fx.date || ''))} · ${__cliCtx.e(fx.label || __cliCtx.compName(fx.comp))}</div>
-                  <div><a href="#/match/${__cliCtx.e(fx.id)}" style="font-weight:700;color:var(--deep)" data-close-modal>${__cliCtx.e(fx.homeName || __cliCtx.teamName(fx.home))} — ${__cliCtx.e(fx.awayName || __cliCtx.teamName(fx.away))}</a> ${sc}</div>
+                  <div><a href="/match/${__cliCtx.e(fx.id)}" style="font-weight:700;color:var(--deep)" data-close-modal>${__cliCtx.e(fx.homeName || __cliCtx.teamName(fx.home))} — ${__cliCtx.e(fx.awayName || __cliCtx.teamName(fx.away))}</a> ${sc}</div>
                   <div class="small muted">${__cliCtx.e(role)} · Кабина: <b>${__cliCtx.e(fx.commentator?.label || '')}</b></div>
                 </div>
                 <button type="button" class="btn alt sm" data-cm-fx="${__cliCtx.e(fx.id)}">✏️ Изменить</button>

@@ -72,6 +72,7 @@ import {
   settlePredictionsForFixture,
   computePredictionLeaderboard,
   verifyAndConsumeAdProof,
+  verifyAndParseTelegramAuth,
   startAdsSdkWarmup,
   stopAdsSdkWarmup,
   type AdServerContext,
@@ -662,14 +663,27 @@ app.use("/api/client-error", express.text({ type: "text/*", limit: "64kb" }));
 
 app.set("etag", false);
 
-app.use("/api", (req, res, next) => {
+app.use("/api", (req: any, res, next) => {
   if (!req.path.startsWith("/live/")) {
     res.set({
       "Cache-Control": "no-store, no-cache, must-revalidate, private, max-age=0",
       Pragma: "no-cache",
       Expires: "0",
-      Vary: "x-token, x-code"
+      Vary: "x-token, x-code, x-tg-init-data"
     });
+  }
+  const hasSignedTg = Boolean(
+    req.headers?.["x-tg-init-data"] ||
+    (req.body && (req.body.tgInitData || req.body.initData))
+  );
+  if (hasSignedTg) {
+    req.__verifiedTgAuth = verifyAndParseTelegramAuth(
+      db,
+      req.body?.tgInitData || req.body?.initData,
+      undefined,
+      req.headers,
+      __srvCtx?.tgToken?.()
+    );
   }
   next();
 });

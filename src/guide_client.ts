@@ -1,4 +1,5 @@
 import { clearEl, setHtml } from "./safe_dom.ts";
+import { getAppPathname, navigateApp } from "./router_utils.ts";
 export {};
 
 export type GuideSectionKey = 'start' | 'deadlines' | 'club' | 'fan' | 'leagues' | 'faq';
@@ -43,7 +44,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     role: 'all',
     title: 'Откройте Mini App через Telegram-бота',
     desc: 'Имя и аватар Telegram подтягиваются автоматически — отдельной регистрации не требуется.',
-    href: '#/predictions',
+    href: '/predictions',
     linkText: 'Проверить профиль',
   },
   {
@@ -51,7 +52,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     role: 'all',
     title: 'Переключите «ИГРА» и «РЕАЛ» в расписании',
     desc: 'ИГРА показывает календарь сезона, а РЕАЛ — точное время старта эфиров по Москве (МСК).',
-    href: '#/fixtures/rpl',
+    href: '/fixtures/rpl',
     linkText: 'В расписание',
   },
   {
@@ -59,7 +60,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     role: 'fan',
     title: 'Соберите первый купон в «Прогноз на тур»',
     desc: 'На старте у вас 5 монет. Ставьте 1–10+ мон. за 2 мин до матча и соревнуйтесь в 4 таблицах Лиги прогнозов.',
-    href: '#/predictions',
+    href: '/predictions',
     linkText: 'К прогнозам',
   },
   {
@@ -67,7 +68,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     role: 'club',
     title: 'Войдите по коду клуба (если выдал админ)',
     desc: 'Код формата XXXX-XXXX вводится во вкладке «Войти» — сразу откроются все 17 вкладок «Моего клуба».',
-    href: '#/login',
+    href: '/login',
     linkText: 'Ввести код',
   },
   {
@@ -75,7 +76,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     role: 'club',
     title: 'Проверьте заявку (лимит 12+7) и слоты штаба',
     desc: 'Убедитесь, что все обязательные специалисты штаба наняты и соблюдён лимит на легионеров.',
-    href: '#/club',
+    href: '/club',
     linkText: 'В «Мой клуб»',
   },
   {
@@ -83,7 +84,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     role: 'club',
     title: 'Оформите смету выезда (10 блоков) за 1 час до матча',
     desc: 'Перед гостевой игрой заполните транспорт, отель, питание, медицину и квоту во вкладке «✈️ Выезд».',
-    href: '#/club',
+    href: '/club',
     linkText: 'Открыть выезды',
   },
   {
@@ -91,7 +92,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     role: 'club',
     title: 'Сохраните состав, речь, тренировки и премиальные за 10 мин',
     desc: '11 готовых игроков и 1 вратарь на поле — иначе сработает техническое поражение 0:3.',
-    href: '#/club',
+    href: '/club',
     linkText: 'Выставить состав',
   },
 ];
@@ -151,12 +152,12 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'journalist-qa',
     q: 'Как задать вопрос лучшему игроку матча на странице игры?',
-    a: 'Откройте любой идущий или завершённый матч (#/match/...) и перейдите на вкладку «🎙️ Интервью и MOTM». Там публикуются предматчевые, перерывные и послематчевые интервью, а ниже есть форма «Задать вопрос лучшему игроку матча (как журналист)» — можно задать до 3 вопросов за игру через Adsgram или ⚡ MGRAM.',
+    a: 'Откройте любой идущий или завершённый матч (/match/...) и перейдите на вкладку «🎙️ Интервью и MOTM». Там публикуются предматчевые, перерывные и послематчевые интервью, а ниже есть форма «Задать вопрос лучшему игроку матча (как журналист)» — можно задать до 3 вопросов за игру через Adsgram или ⚡ MGRAM.',
   },
   {
     id: 'camps-own-club',
     q: 'Зачем нужен раздел «Сборы и турниры» и как создать свой клуб?',
-    a: 'Во время зимней или летней паузы в верхнем меню появляется сезонная вкладка «❄️/☀️ Сборы и турниры» (#/tournaments). Там публикуются таблицы межсезонных турниров, а также доступна форма «Создать свой клуб (для турниров)» — можно зарегистрировать собственную (например, медийную или зарубежную) команду для участия в турнире.',
+    a: 'Во время зимней или летней паузы в верхнем меню появляется сезонная вкладка «❄️/☀️ Сборы и турниры» (/tournaments). Там публикуются таблицы межсезонных турниров, а также доступна форма «Создать свой клуб (для турниров)» — можно зарегистрировать собственную (например, медийную или зарубежную) команду для участия в турнире.',
   },
   {
     id: 'doubles-transfer',
@@ -266,7 +267,7 @@ function renderHomeWelcomeBanner(host: HTMLElement, helpers: GuideHelpers) {
   const { e, S } = helpers;
   const ctx = getUserContextSummary(helpers);
   const isClub = S.me?.role === 'club';
-  const primarySection = isClub ? '#/guide/deadlines' : '#/guide/start';
+  const primarySection = isClub ? '/guide/deadlines' : '/guide/start';
 
   setHtml(host, `
     <section class="guide-welcome-banner" aria-label="Знакомство с симулятором">
@@ -289,21 +290,21 @@ function renderHomeWelcomeBanner(host: HTMLElement, helpers: GuideHelpers) {
         </div>
 
         <div class="g-welcome-cards">
-          <a href="#/guide/fan" class="guide-mini-step">
+          <a href="/guide/fan" class="guide-mini-step">
             <img class="g-mini-thumb" src="${IMG_FAN}" alt="Зрителю и прогнозы" loading="lazy" referrerpolicy="no-referrer" data-hide-on-error />
             <div class="g-mini-text">
               <b>1. Без кода: Прогнозы и эфиры</b>
               <span>5 монет на старте, 5 групп рынков (закрытие за 2 мин), вопросы игрокам и 10 вкладок статистики.</span>
             </div>
           </a>
-          <a href="#/guide/deadlines" class="guide-mini-step">
+          <a href="/guide/deadlines" class="guide-mini-step">
             <img class="g-mini-thumb" src="${IMG_COACH}" alt="Тактика и дедлайны" loading="lazy" referrerpolicy="no-referrer" data-hide-on-error />
             <div class="g-mini-text">
               <b>2. Владельцу: Дедлайны и сметы</b>
               <span>10 блоков выезда (за 60 мин), состав 12+7, речь тренера, тренировки и премиальные (за 10 мин).</span>
             </div>
           </a>
-          <a href="#/guide/club" class="guide-mini-step">
+          <a href="/guide/club" class="guide-mini-step">
             <img class="g-mini-thumb" src="/logos/leagues/rpl.svg" alt="Мой клуб и VLF Банк" style="object-fit:contain;background:rgba(255,255,255,0.1);padding:5px" data-hide-on-error />
             <div class="g-mini-text">
               <b>3. Кабинет клуба и VLF Банк</b>
@@ -409,7 +410,7 @@ function renderSectionStart(helpers: GuideHelpers, checks: Record<string, boolea
                 <li><b>Симпатии, сборы, трансферы и сборная:</b> 10 вкладок статистики, Зал славы, лента трансферов, голосование за соперника сборной и создание своего клуба для турниров.</li>
               </ul>
               <div class="guide-card-actions">
-                <a href="#/predictions" class="btn sm">🎯 Прогнозы</a>
+                <a href="/predictions" class="btn sm">🎯 Прогнозы</a>
                 <button type="button" class="btn alt sm" data-guide-jump="fan">Весь обзор для зрителя →</button>
               </div>
             </div>
@@ -428,8 +429,8 @@ function renderSectionStart(helpers: GuideHelpers, checks: Record<string, boolea
               </ul>
               <div class="guide-card-actions">
                 ${isClub
-                  ? `<a href="#/club" class="btn sm">⚽ В «Мой клуб»</a>`
-                  : `<a href="#/login" class="btn sm">🔑 Ввести код</a>`}
+                  ? `<a href="/club" class="btn sm">⚽ В «Мой клуб»</a>`
+                  : `<a href="/login" class="btn sm">🔑 Ввести код</a>`}
                 <button type="button" class="btn alt sm" data-guide-jump="deadlines">Шкала дедлайнов →</button>
               </div>
             </div>
@@ -802,7 +803,7 @@ function renderSectionClub(helpers: GuideHelpers, bankTab: BankDemoTab, calcEur:
             <h2 style="margin:0">Глава 3 · Шапка клуба, досье в один клик и уведомления</h2>
             <p class="muted small" style="margin:4px 0 0">Наглядный разбор верхней карточки на странице «Мой клуб» и полезных интерфейсных возможностей.</p>
           </div>
-          ${isClub ? `<a href="#/club" class="btn sm">Открыть «Мой клуб» →</a>` : `<a href="#/login" class="btn alt sm">Войти по коду</a>`}
+          ${isClub ? `<a href="/club" class="btn sm">Открыть «Мой клуб» →</a>` : `<a href="/login" class="btn alt sm">Войти по коду</a>`}
         </div>
 
         <div class="g-club-anatomy">
@@ -1104,10 +1105,10 @@ function renderSectionFan(
             <h3>Прогнозы на монеты, интервью с MOTM и 10 вкладок статистики</h3>
             <p>Как только вы открыли Mini App в Telegram, ваш профиль готов к турниру прогнозистов. На баланс сразу начисляются <b>5 монет (мон. / м.)</b>, а пополнять их можно через 3 блока <b>Adsgram</b> (+1 / +2 / +3 мон., сброс каждые 24 ч), безлимитный <b>⚡ MGRAM</b> и задания <b>Linkni</b>.</p>
             <div class="guide-card-actions">
-              <a href="#/predictions" class="btn sm">🎯 К прогнозам</a>
-              <a href="#/leaders" class="btn alt sm">📊 Статистика</a>
-              <a href="#/awards" class="btn alt sm">🏅 Симпатии</a>
-              <a href="#/tv" class="btn alt sm">📺 Матч ТВ</a>
+              <a href="/predictions" class="btn sm">🎯 К прогнозам</a>
+              <a href="/leaders" class="btn alt sm">📊 Статистика</a>
+              <a href="/awards" class="btn alt sm">🏅 Симпатии</a>
+              <a href="/tv" class="btn alt sm">📺 Матч ТВ</a>
             </div>
           </div>
         </div>
@@ -1133,7 +1134,7 @@ function renderSectionFan(
       </div>
 
       <div class="panel">
-        <h2 style="margin-top:0">🎙️ Страница матча (<code>#/match/...</code>) и Студия «ТВ»</h2>
+        <h2 style="margin-top:0">🎙️ Страница матча (<code>/match/...</code>) и Студия «ТВ»</h2>
         <p class="muted small" style="margin-top:0">У каждого матча есть 5 разделов для всех зрителей (при техническом поражении 0:3 интервью не проводятся):</p>
         <div class="g-anatomy-grid">
           <div class="g-anatomy-item">
@@ -1146,7 +1147,7 @@ function renderSectionFan(
           </div>
           <div class="g-anatomy-item">
             <b>📺 Студия «ТВ» («Ночной разбор») и 🎲 Жеребьёвка LIVE</b>
-            <span>В разделе <b>📺 ТВ</b> (<code>#/tv</code>) выходят журнальные выпуски <b>«Ночного разбора»</b> с экспертами, прогнозами на тур и таблицей <b>точности экспертов</b>. А во время жеребьёвки в меню загорается красная кнопка <b>🎲 Жеребьёвка LIVE</b>.</span>
+            <span>В разделе <b>📺 ТВ</b> (<code>/tv</code>) выходят журнальные выпуски <b>«Ночного разбора»</b> с экспертами, прогнозами на тур и таблицей <b>точности экспертов</b>. А во время жеребьёвки в меню загорается красная кнопка <b>🎲 Жеребьёвка LIVE</b>.</span>
           </div>
         </div>
       </div>
@@ -1154,10 +1155,10 @@ function renderSectionFan(
       <div class="panel">
         <div class="row sp" style="gap:10px;align-items:center;margin-bottom:10px">
           <div>
-            <h2 style="margin:0">📊 Раздел «Статистика» (<code>#/leaders</code>) — все 10 вкладок</h2>
+            <h2 style="margin:0">📊 Раздел «Статистика» (<code>/leaders</code>) — все 10 вкладок</h2>
             <p class="muted small" style="margin:4px 0 0">Нажмите на любую из 10 вкладок ниже, чтобы узнать, что в ней находится:</p>
           </div>
-          <a href="#/leaders" class="btn alt sm">Открыть статистику →</a>
+          <a href="/leaders" class="btn alt sm">Открыть статистику →</a>
         </div>
 
         <div class="g-stats-tabs-nav" role="tablist" aria-label="10 вкладок раздела Статистика">
@@ -1192,15 +1193,15 @@ function renderSectionFan(
           <div class="g-feature-card">
             <img src="/logos/leagues/rpl.svg" alt="Трансферы и профиль клуба" data-hide-on-error />
             <div>
-              <h3>🔄 Публичные «Трансферы» (<code>#/transfers</code>) и карточка клуба</h3>
-              <p>Полная лента переходов, аренд, обменов, свободных агентов и зарубежных сделок. А клик по любому клубу в таблице открывает его страницу <code>#/team/...</code> с формой <b>В/Н/П</b>, статистикой и составом.</p>
+              <h3>🔄 Публичные «Трансферы» (<code>/transfers</code>) и карточка клуба</h3>
+              <p>Полная лента переходов, аренд, обменов, свободных агентов и зарубежных сделок. А клик по любому клубу в таблице открывает его страницу <code>/team/...</code> с формой <b>В/Н/П</b>, статистикой и составом.</p>
             </div>
           </div>
 
           <div class="g-feature-card">
             <img src="/logos/leagues/cup-trophy.svg" alt="Сборы и турниры" data-hide-on-error />
             <div>
-              <h3>❄️/☀️ «Сборы и турниры» (<code>#/tournaments</code>)</h3>
+              <h3>❄️/☀️ «Сборы и турниры» (<code>/tournaments</code>)</h3>
               <p>Во время зимней или летней паузы открывается сезонная вкладка межсезонных турниров (с уведомлением при старте паузы). Прямо там можно <b>создать свой собственный клуб</b> (медийный или зарубежный) для участия в турнирах!</p>
             </div>
           </div>
@@ -1217,7 +1218,7 @@ function renderSectionFan(
             <img src="/logos/match-tv.png" alt="Симпатии, стадионы и Wrapped" data-hide-on-error />
             <div>
               <h3>🏅 «Симпатии» (Зал славы), 🏟️ Стадионы и ✨ Wrapped</h3>
-              <p>В <b>🏅 Симпатиях</b> (<code>#/awards</code>) можно голосовать (Adsgram <code>int-65712</code>), добавлять новых номинантов и смотреть Зал славы. В <b>🏟️ Стадионах</b> (<code>#/stadiums</code>) — база арен с вместимостью, газоном и матчами, а в <b>✨ Итогах (Wrapped)</b> (<code>#/wrapped</code>) — интерактивные Stories сезона.</p>
+              <p>В <b>🏅 Симпатиях</b> (<code>/awards</code>) можно голосовать (Adsgram <code>int-65712</code>), добавлять новых номинантов и смотреть Зал славы. В <b>🏟️ Стадионах</b> (<code>/stadiums</code>) — база арен с вместимостью, газоном и матчами, а в <b>✨ Итогах (Wrapped)</b> (<code>/wrapped</code>) — интерактивные Stories сезона.</p>
             </div>
           </div>
         </div>
@@ -1329,9 +1330,9 @@ function renderSectionLeagues(): string {
         </div>
 
         <div class="guide-card-actions" style="margin-top:14px">
-          <a href="#/table/rpl" class="btn sm">🏆 Таблица РПЛ</a>
-          <a href="#/table/cup" class="btn alt sm">🏅 Сетка Кубка России</a>
-          <a href="#/tournaments" class="btn alt sm">🏕 Сборы и турниры</a>
+          <a href="/table/rpl" class="btn sm">🏆 Таблица РПЛ</a>
+          <a href="/table/cup" class="btn alt sm">🏅 Сетка Кубка России</a>
+          <a href="/tournaments" class="btn alt sm">🏕 Сборы и турниры</a>
           <button type="button" class="btn alt sm" data-guide-jump="faq">Частые вопросы и лайфхаки →</button>
         </div>
       </div>
@@ -1379,16 +1380,16 @@ function renderSectionFaq(e: (s: any) => string, openIds: Set<string>, appVer: s
       <div class="panel">
         <h2 style="margin-top:0">Куда перейти прямо сейчас</h2>
         <div class="guide-card-actions">
-          <a href="#/" class="btn alt sm">🏠 Главная</a>
-          <a href="#/fixtures/rpl" class="btn alt sm">📅 Расписание</a>
-          <a href="#/predictions" class="btn alt sm">🎯 Прогноз на тур</a>
-          <a href="#/leaders" class="btn alt sm">📊 Статистика</a>
-          <a href="#/transfers" class="btn alt sm">🔄 Трансферы</a>
-          <a href="#/tournaments" class="btn alt sm">🏕 Сборы и турниры</a>
-          <a href="#/awards" class="btn alt sm">🏅 Симпатии</a>
-          <a href="#/national" class="btn alt sm">🇷🇺 Сборная</a>
-          <a href="#/stadiums" class="btn alt sm">🏟️ Стадионы</a>
-          <a href="#/login" class="btn sm">🔑 Войти по коду клуба</a>
+          <a href="/" class="btn alt sm">🏠 Главная</a>
+          <a href="/fixtures/rpl" class="btn alt sm">📅 Расписание</a>
+          <a href="/predictions" class="btn alt sm">🎯 Прогноз на тур</a>
+          <a href="/leaders" class="btn alt sm">📊 Статистика</a>
+          <a href="/transfers" class="btn alt sm">🔄 Трансферы</a>
+          <a href="/tournaments" class="btn alt sm">🏕 Сборы и турниры</a>
+          <a href="/awards" class="btn alt sm">🏅 Симпатии</a>
+          <a href="/national" class="btn alt sm">🇷🇺 Сборная</a>
+          <a href="/stadiums" class="btn alt sm">🏟️ Стадионы</a>
+          <a href="/login" class="btn sm">🔑 Войти по коду клуба</a>
         </div>
       </div>
     </div>
@@ -1455,9 +1456,9 @@ function renderGuidePage(app: HTMLElement, helpers: GuideHelpers, rawSection?: s
             <p class="guide-hero-lead">${e(ctx.subText)}. Интерактивные симуляторы состава, VLF Банка, сметы выезда, купона прогнозов и обзор всех вкладок без скучных стен текста.</p>
             <div class="guide-hero-cta">
               ${S.me?.role === 'club'
-                ? `<a href="#/club" class="btn guide-hero-btn-gold">⚽ Открыть «Мой клуб»</a>`
-                : `<a href="#/predictions" class="btn guide-hero-btn-gold">🎯 Сделать прогноз на тур</a>`}
-              ${S.me ? '' : `<a href="#/login" class="btn guide-hero-btn-ghost">🔑 Войти по коду клуба</a>`}
+                ? `<a href="/club" class="btn guide-hero-btn-gold">⚽ Открыть «Мой клуб»</a>`
+                : `<a href="/predictions" class="btn guide-hero-btn-gold">🎯 Сделать прогноз на тур</a>`}
+              ${S.me ? '' : `<a href="/login" class="btn guide-hero-btn-ghost">🔑 Войти по коду клуба</a>`}
             </div>
           </div>
           <div class="g-hero-art">
@@ -1487,11 +1488,9 @@ function renderGuidePage(app: HTMLElement, helpers: GuideHelpers, rawSection?: s
     app.querySelectorAll('[data-guide-tab]').forEach((btn) => {
       (btn as HTMLButtonElement).onclick = () => {
         activeSection = normalizeSection((btn as HTMLElement).dataset.guideTab);
-        const targetHash = `#/guide/${activeSection}`;
-        if (location.hash !== targetHash && window.history?.replaceState) {
-          try {
-            window.history.replaceState(null, '', targetHash);
-          } catch {}
+        const targetPath = `/guide/${activeSection}`;
+        if (getAppPathname() !== targetPath) {
+          navigateApp(targetPath, { replace: true, silent: true });
         }
         paint();
       };
@@ -1500,11 +1499,9 @@ function renderGuidePage(app: HTMLElement, helpers: GuideHelpers, rawSection?: s
     app.querySelectorAll('[data-guide-jump]').forEach((btn) => {
       (btn as HTMLButtonElement).onclick = () => {
         activeSection = normalizeSection((btn as HTMLElement).dataset.guideJump);
-        const targetHash = `#/guide/${activeSection}`;
-        if (location.hash !== targetHash && window.history?.replaceState) {
-          try {
-            window.history.replaceState(null, '', targetHash);
-          } catch {}
+        const targetPath = `/guide/${activeSection}`;
+        if (getAppPathname() !== targetPath) {
+          navigateApp(targetPath, { replace: true, silent: true });
         }
         paint();
         window.scrollTo({ top: 0, behavior: 'smooth' });

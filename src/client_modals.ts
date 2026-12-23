@@ -1,4 +1,5 @@
 import { replaceSafeHtml, setHtml } from "./safe_dom.ts";
+import { isAppRoutePrefix } from "./router_utils.ts";
 export function registerClientModals(__cliCtx: any) {
   Object.defineProperties(__cliCtx, {
     addDaysStr: { enumerable: true, configurable: true, get: () => addDaysStr },
@@ -278,7 +279,7 @@ function openPlayerDetailsModal(playerId: any) {
                       <div class="muted" style="font-size:11px">${__cliCtx.e(m.compName)}${m.label ? ` · ${__cliCtx.e(m.label)}` : ''}</div>
                     </td>
                     <td class="l" style="white-space:normal;min-width:190px">
-                      <a href="#/match/${__cliCtx.e(m.fid)}" data-pm-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
+                      <a href="/match/${__cliCtx.e(m.fid)}" data-pm-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
                         <span style="${m.side === 'home' ? 'font-weight:700' : ''}">${__cliCtx.e(m.homeName)}</span>
                         <span class="tag sm" style="background:#f8fafc;color:${resCol};font-weight:800">${m.hg}:${m.ag}</span>
                         <span style="${m.side === 'away' ? 'font-weight:700' : ''}">${__cliCtx.e(m.awayName)}</span>
@@ -474,7 +475,7 @@ function openPlayerDetailsModal(playerId: any) {
         closeAll();
         openPlayerDetailsModal(playerId);
         const appEl = document.getElementById('app');
-        if (appEl && location.hash.startsWith('#/club')) __cliCtx.pgClub(appEl);
+        if (appEl && isAppRoutePrefix('/club')) __cliCtx.pgClub(appEl);
       });
       mEl.querySelector('[data-player-talk]')?.addEventListener('click', () => {
         if (!moraleMod) return;
@@ -486,7 +487,7 @@ function openPlayerDetailsModal(playerId: any) {
           onDone: () => {
             openPlayerDetailsModal(playerId);
             const appEl = document.getElementById('app');
-            if (appEl && location.hash.startsWith('#/club')) __cliCtx.pgClub(appEl);
+            if (appEl && isAppRoutePrefix('/club')) __cliCtx.pgClub(appEl);
           }
         });
       });
@@ -612,7 +613,7 @@ function openCoachDetailsModal(coachId: any) {
                       <div class="muted" style="font-size:11px">${__cliCtx.e(m.compName)}${m.label ? ` · ${__cliCtx.e(m.label)}` : ''}</div>
                     </td>
                     <td class="l" style="white-space:normal;min-width:210px">
-                      <a href="#/match/${__cliCtx.e(m.fid)}" data-cm-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
+                      <a href="/match/${__cliCtx.e(m.fid)}" data-cm-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
                         <span style="${m.side === 'home' ? 'font-weight:700' : ''}">${__cliCtx.e(m.homeName)}</span>
                         <span class="tag sm" style="background:#f8fafc;font-weight:800">${m.hg}:${m.ag}</span>
                         <span style="${m.side === 'away' ? 'font-weight:700' : ''}">${__cliCtx.e(m.awayName)}</span>
@@ -852,7 +853,7 @@ function openDirectorDetailsModal(directorKey: any) {
                       <div class="muted" style="font-size:11px">${__cliCtx.e(m.compName)}${m.label ? ` · ${__cliCtx.e(m.label)}` : ''}</div>
                     </td>
                     <td class="l" style="white-space:normal;min-width:210px">
-                      <a href="#/match/${__cliCtx.e(m.fid)}" data-dm-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
+                      <a href="/match/${__cliCtx.e(m.fid)}" data-dm-link style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
                         <span style="${m.side === 'home' ? 'font-weight:700' : ''}">${__cliCtx.e(m.homeName)}</span>
                         <span class="tag sm" style="background:#f8fafc;font-weight:800">${m.hg}:${m.ag}</span>
                         <span style="${m.side === 'away' ? 'font-weight:700' : ''}">${__cliCtx.e(m.awayName)}</span>
@@ -902,7 +903,7 @@ function openDirectorDetailsModal(directorKey: any) {
               <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#475569">
                 ${d.currentTeamLogo ? `<img class="t-logo sm" src="${d.currentTeamLogo}" alt="" style="width:20px;height:20px">` : ''}
                 ${d.currentTeamId
-                  ? `<a href="#/team/${__cliCtx.e(d.currentTeamId)}" data-dm-link style="font-weight:700;color:#0f172a;text-decoration:none">${__cliCtx.e(d.currentTeamName || 'Клуб')}</a>`
+                  ? `<a href="/team/${__cliCtx.e(d.currentTeamId)}" data-dm-link style="font-weight:700;color:#0f172a;text-decoration:none">${__cliCtx.e(d.currentTeamName || 'Клуб')}</a>`
                   : `<b>${__cliCtx.e(d.currentTeamName || 'Без активного клуба')}</b>`}
                 ${d.currentCompName ? `<span class="muted">(${__cliCtx.e(d.currentCompName)})</span>` : ''}
                 ${ls ? `<span class="tag sm" style="background:#eff6ff;color:#1e40af;border-color:#bfdbfe">${ls.pos}-е место · ${ls.pts} очк.</span>` : ''}
@@ -910,7 +911,7 @@ function openDirectorDetailsModal(directorKey: any) {
                 ${d.clubReputation != null ? `<span class="tag sm" style="background:#fef3c7;color:#92400e">⭐ Репутация ${d.clubReputation}</span>` : ''}
               </div>
               ${Array.isArray(d.managedTeams) && d.managedTeams.length > 1 ? `
-                <div class="muted small" style="margin-top:4px">Клубы: ${d.managedTeams.map((mt: any) => `<a href="#/team/${__cliCtx.e(mt.id)}" data-dm-link style="color:#1d4ed8">${__cliCtx.e(mt.name)}</a>`).join(', ')}</div>
+                <div class="muted small" style="margin-top:4px">Клубы: ${d.managedTeams.map((mt: any) => `<a href="/team/${__cliCtx.e(mt.id)}" data-dm-link style="color:#1d4ed8">${__cliCtx.e(mt.name)}</a>`).join(', ')}</div>
               ` : ''}
             </div>
           </div>
@@ -965,7 +966,7 @@ function openDirectorDetailsModal(directorKey: any) {
         __cliCtx.toast(res.message || 'Имя гендиректора обновлено');
         close();
         const appEl = document.querySelector('#app');
-        if (appEl && location.hash.startsWith('#/club')) __cliCtx.pgClub(appEl);
+        if (appEl && isAppRoutePrefix('/club')) __cliCtx.pgClub(appEl);
         openDirectorDetailsModal(res.director?.directorKey || directorKey);
       };
       mEl.querySelector('#dm_edit_name_save')?.addEventListener('click', () => {
@@ -2361,8 +2362,8 @@ function maybeShowSeasonBreakModal() {
       </div>
       <div class="row sp" style="gap:8px;flex-wrap:wrap">
         <div class="row" style="gap:8px;flex-wrap:wrap">
-          <a href="#/tournaments" class="btn" id="sb_modal_camps" style="background:${accent};color:#fff;font-weight:700">${icon} Сборы и турниры</a>
-          <a href="#/transfers" class="btn alt" id="sb_modal_transfers">🔄 Трансферы</a>
+          <a href="/tournaments" class="btn" id="sb_modal_camps" style="background:${accent};color:#fff;font-weight:700">${icon} Сборы и турниры</a>
+          <a href="/transfers" class="btn alt" id="sb_modal_transfers">🔄 Трансферы</a>
         </div>
         <button type="button" class="btn alt" id="sb_modal_close">Понятно</button>
       </div>

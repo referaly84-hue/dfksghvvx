@@ -548,7 +548,7 @@ async function renderVarEskTab(host: HTMLElement, comp: string, helpers: AdvStat
         ${episodes.length ? `
         <div style="display:flex;flex-direction:column;gap:10px">
           ${episodes.slice(0, 10).map((ep: any) => `
-            <a href="#/match/${e(ep.matchId)}" style="display:block;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:inherit;text-decoration:none">
+            <a href="/match/${e(ep.matchId)}" style="display:block;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:inherit;text-decoration:none">
               <div class="row sp" style="font-size:12px;margin-bottom:4px">
                 <span class="tag sm">${ep.minute}' · ${e(ep.compName)}</span>
                 <span class="muted">${ep.date ? fmtD(ep.date) : ""} · <b>${e(ep.homeName)} ${e(ep.score)} ${e(ep.awayName)}</b></span>
@@ -667,7 +667,7 @@ async function renderAttendanceTab(host: HTMLElement, comp: string, helpers: Adv
                 <td class="muted">${fmtNum(c.totalAttendance)}</td>
                 <td class="muted">${fmtNum(c.avgAwayFans)}</td>
                 <td>
-                  ${c.maxMatchId ? `<a href="#/match/${e(c.maxMatchId)}">${fmtNum(c.maxAttendance)} (${e(c.maxOpponent)})</a>` : fmtNum(c.maxAttendance)}
+                  ${c.maxMatchId ? `<a href="/match/${e(c.maxMatchId)}">${fmtNum(c.maxAttendance)} (${e(c.maxOpponent)})</a>` : fmtNum(c.maxAttendance)}
                 </td>
               </tr>`;
             }).join("")}
@@ -704,7 +704,7 @@ async function renderAttendanceTab(host: HTMLElement, comp: string, helpers: Adv
               <tr>
                 <td class="pos">${i + 1}</td>
                 <td class="l">
-                  <a href="#/match/${e(m.matchId)}" style="font-weight:600">${e(m.homeName)} — ${e(m.awayName)}</a>
+                  <a href="/match/${e(m.matchId)}" style="font-weight:600">${e(m.homeName)} — ${e(m.awayName)}</a>
                 </td>
                 <td><b>${e(m.score)}</b></td>
                 <td class="l muted">${e(m.stadiumName)}</td>
@@ -849,7 +849,7 @@ async function renderRecordsTab(host: HTMLElement, comp: string, helpers: AdvSta
           ? `${fg.teamLogo ? `<img class="t-logo" src="${e(fg.teamLogo)}" alt=""/>` : ""}${playerCellHtml(e, fg.playerId, fg.playerName)}`
           : `<span class="muted">Нет голов</span>`,
         subHtml: fg
-          ? `<a href="#/match/${e(fg.matchId)}">${e(fg.matchLabel)} (${e(fg.score)})</a>${fg.sec ? ` · ${fg.min}:${String(fg.sec).padStart(2, "0")}` : ""}`
+          ? `<a href="/match/${e(fg.matchId)}">${e(fg.matchLabel)} (${e(fg.score)})</a>${fg.sec ? ` · ${fg.min}:${String(fg.sec).padStart(2, "0")}` : ""}`
           : "Появится после первых голов",
         footerLeft: fg ? e(fg.compName) : "",
         footerRight: fg ? `${fmtD(fg.date)} · ${e(fg.season)}` : "",
@@ -864,7 +864,7 @@ async function renderRecordsTab(host: HTMLElement, comp: string, helpers: AdvSta
           ? `${lg.teamLogo ? `<img class="t-logo" src="${e(lg.teamLogo)}" alt=""/>` : ""}${playerCellHtml(e, lg.playerId, lg.playerName)}`
           : `<span class="muted">Нет голов</span>`,
         subHtml: lg
-          ? `<a href="#/match/${e(lg.matchId)}">${e(lg.matchLabel)} (${e(lg.score)})</a>${lg.sec ? ` · ${lg.min}:${String(lg.sec).padStart(2, "0")}` : ""}`
+          ? `<a href="/match/${e(lg.matchId)}">${e(lg.matchLabel)} (${e(lg.score)})</a>${lg.sec ? ` · ${lg.min}:${String(lg.sec).padStart(2, "0")}` : ""}`
           : "Появится после первых голов",
         footerLeft: lg ? e(lg.compName) : "",
         footerRight: lg ? `${fmtD(lg.date)} · ${e(lg.season)}` : "",
@@ -879,7 +879,7 @@ async function renderRecordsTab(host: HTMLElement, comp: string, helpers: AdvSta
           ? `${teamCellHtml(e, bw.winnerId, bw.winnerName, bw.winnerLogo)}`
           : `<span class="muted">Нет побед</span>`,
         subHtml: bw
-          ? `<a href="#/match/${e(bw.matchId)}">Победа <b>${e(bw.score)}</b> над «${e(bw.loserName)}»</a>`
+          ? `<a href="/match/${e(bw.matchId)}">Победа <b>${e(bw.score)}</b> над «${e(bw.loserName)}»</a>`
           : "Появится после первых побед",
         footerLeft: bw ? e(bw.compName) : "",
         footerRight: bw ? `${fmtD(bw.date)} · ${e(bw.season)}` : "",
@@ -891,7 +891,7 @@ async function renderRecordsTab(host: HTMLElement, comp: string, helpers: AdvSta
         accent: "#0284c7",
         value: hs ? `${hs.totalGoals} г.` : "—",
         mainHtml: hs
-          ? `<a href="#/match/${e(hs.matchId)}">${e(hs.homeName)} — ${e(hs.awayName)}</a>`
+          ? `<a href="/match/${e(hs.matchId)}">${e(hs.homeName)} — ${e(hs.awayName)}</a>`
           : `<span class="muted">Нет данных</span>`,
         subHtml: hs ? `Счёт матча: <b>${e(hs.score)}</b>` : "Нет сыгранных матчей",
         footerLeft: hs ? e(hs.compName) : "",
@@ -938,7 +938,7 @@ async function renderRecordsTab(host: HTMLElement, comp: string, helpers: AdvSta
         accent: "#7c3aed",
         value: ham ? fmtNum(ham.totalAttendance) : "—",
         mainHtml: ham
-          ? `<a href="#/match/${e(ham.matchId)}">${e(ham.homeName)} — ${e(ham.awayName)}</a>`
+          ? `<a href="/match/${e(ham.matchId)}">${e(ham.homeName)} — ${e(ham.awayName)}</a>`
           : `<span class="muted">Нет данных</span>`,
         subHtml: ham
           ? `🏟 ${e(ham.stadiumName)} · заполняемость <b>${ham.fillPct}%</b> (${e(ham.score)})`
@@ -953,7 +953,7 @@ async function renderRecordsTab(host: HTMLElement, comp: string, helpers: AdvSta
         accent: "#b45309",
         value: mcm ? `${mcm.totalCards}` : "—",
         mainHtml: mcm
-          ? `<a href="#/match/${e(mcm.matchId)}">${e(mcm.homeName)} — ${e(mcm.awayName)}</a>`
+          ? `<a href="/match/${e(mcm.matchId)}">${e(mcm.homeName)} — ${e(mcm.awayName)}</a>`
           : `<span class="muted">Нет данных</span>`,
         subHtml: mcm ? `${mcm.yc} жёлтых и ${mcm.rc} красных карточек (${e(mcm.score)})` : "Нет карточек",
         footerLeft: mcm ? e(mcm.compName) : "",

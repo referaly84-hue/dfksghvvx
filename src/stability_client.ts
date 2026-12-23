@@ -1,4 +1,5 @@
 import { setHtml } from "./safe_dom.ts";
+import { getAppPathname } from "./router_utils.ts";
 export {};
 
 export interface ClientErrorPayload {
@@ -98,7 +99,7 @@ function reportError(payload: ClientErrorPayload) {
       message: sanitizeClientText(payload.message, 320),
       endpoint: String(payload.endpoint || "").slice(0, 80),
       ms: Number.isFinite(Number(payload.ms)) ? Math.round(Number(payload.ms)) : undefined,
-      page: String(payload.page || location.hash || "#/").slice(0, 80),
+      page: String(payload.page || getAppPathname() || "/").slice(0, 80),
       detail: payload.detail ? sanitizeClientText(payload.detail, 240) : undefined,
       stack: payload.stack ? sanitizeClientText(payload.stack, 360) : undefined,
       version: getAppVersion(),

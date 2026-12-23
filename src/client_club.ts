@@ -1,4 +1,5 @@
 import { clearEl, setHtml } from "./safe_dom.ts";
+import { navigateApp } from "./router_utils.ts";
 import {
   renderClubDramaTab,
   renderPlayerConflictBadgesHtml,
@@ -11,7 +12,7 @@ export function registerClientClub(__cliCtx: any) {
   });
 
 async function pgClub(app: any) {
-  if (!__cliCtx.S.me) return location.hash = '#/login';
+  if (!__cliCtx.S.me) return navigateApp('/login');
   const rSeq = __cliCtx.ROUTE_SEQ;
   const clubSeq = ++__cliCtx.CLUB_RENDER_SEQ;
   if (__cliCtx.S.me.role === 'club') {
@@ -122,7 +123,7 @@ async function pgClub(app: any) {
           : `<span class="tag" style="background:#f0fdf4;color:#166534;border-color:#86efac;font-weight:700" title="Клуб с владельцем: обязательны заявка, штаб, состав и выезд (иначе ТП 0:3)">👤 С владельцем (контроль обязательств)</span>`}
         ${c.team.city ? `<span class="tag">${__cliCtx.e(c.team.city)}</span>` : ''}
         ${c.team.stadium ? `<button type="button" class="tag" data-open-stadium="${__cliCtx.e(c.team.stadiumId || c.team.id)}" title="Открыть паспорт стадиона" style="cursor:pointer">🏟 ${__cliCtx.e(c.team.stadium)}${c.team.stadiumInfo?.capacity ? ` · ${Number(c.team.stadiumInfo.capacity).toLocaleString('ru-RU')} м.` : ''}</button>` : ''}
-        ${c.fanRating ? (() => { const fr = c.fanRating; const bad = fr.trend === 'falling' || fr.trend === 'decaying'; const up = fr.trend === 'rising'; return `<a href="#/leaders/peoples" class="tag" style="background:${bad ? '#fef2f2' : '#f0fdf4'};color:${bad ? '#991b1b' : '#166534'};border-color:${bad ? '#fca5a5' : '#86efac'};font-weight:700;text-decoration:none" title="Народный рейтинг клуба (${__cliCtx.e(fr.trendLabel || 'ровно')})">🔥 Народный рейтинг: ${Number(fr.score ?? 35)}/100${bad ? ' ↓' : up ? ' ↑' : ''}</a>`; })() : ''}
+        ${c.fanRating ? (() => { const fr = c.fanRating; const bad = fr.trend === 'falling' || fr.trend === 'decaying'; const up = fr.trend === 'rising'; return `<a href="/leaders/peoples" class="tag" style="background:${bad ? '#fef2f2' : '#f0fdf4'};color:${bad ? '#991b1b' : '#166534'};border-color:${bad ? '#fca5a5' : '#86efac'};font-weight:700;text-decoration:none" title="Народный рейтинг клуба (${__cliCtx.e(fr.trendLabel || 'ровно')})">🔥 Народный рейтинг: ${Number(fr.score ?? 35)}/100${bad ? ' ↓' : up ? ' ↑' : ''}</a>`; })() : ''}
         ${isAdmin
           ? `<button type="button" id="btn_edit_club_rep" class="tag" style="background:#fef9c3;color:#854d0e;border-color:#fde047;font-weight:700;cursor:pointer" title="Изменить репутацию и народный рейтинг клуба">⭐ Репутация: ${Number(c.team.reputation ?? 60)}/100 ✏️</button>`
           : `<span class="tag" style="background:#fef9c3;color:#854d0e;border-color:#fde047;font-weight:700">⭐ Репутация: ${Number(c.team.reputation ?? 60)}/100</span>`}
@@ -1996,7 +1997,7 @@ async function pgClub(app: any) {
         <div class="muted small" style="margin-top:4px">${r.intraSquad ? `Внутрикомандный спарринг · Админ: ${appr(r.adminApproval)} · клуб-соперник не требуется` : `Админ: ${appr(r.adminApproval)}${r.needOpponentApproval ? ` · «${__cliCtx.e(r.opponentName)}»: ${appr(r.opponentApproval)}` : ` · ${__cliCtx.e(r.opponentCompName)}: решает только админ`}`}</div>
         ${r.rejectReason && r.status !== 'approved' ? `<div class="small" style="color:#991b1b;margin-top:4px">${__cliCtx.e(r.rejectReason)}</div>` : ''}
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
-          ${r.intraSquad && r.status === 'approved' && r.fixtureId ? `<button type="button" class="btn sm" data-intra-go-matches="1">⚙️ Настроить составы (11 на 11)</button><a class="btn sm alt" href="#/match/${__cliCtx.e(r.fixtureId)}">📅 Матч</a>` : ''}
+          ${r.intraSquad && r.status === 'approved' && r.fixtureId ? `<button type="button" class="btn sm" data-intra-go-matches="1">⚙️ Настроить составы (11 на 11)</button><a class="btn sm alt" href="/match/${__cliCtx.e(r.fixtureId)}">📅 Матч</a>` : ''}
           ${mine && r.status === 'pending' ? `<button class="btn sm" data-fr-cancel="${r.id}">Отозвать заявку</button>` : ''}
         </div>
       </div>`;
@@ -4152,7 +4153,7 @@ async function pgClub(app: any) {
         <div class="t-cell" style="align-items:flex-start">
           ${oppLogo ? `<img class="t-logo md" src="${oppLogo}" alt=""/>` : ''}
           <div>
-            <h3 style="margin:0"><a href="#/match/${f.id}" style="color:inherit;text-decoration:none" title="Открыть подробности матча">${titleHtml}</a></h3>
+            <h3 style="margin:0"><a href="/match/${f.id}" style="color:inherit;text-decoration:none" title="Открыть подробности матча">${titleHtml}</a></h3>
             <div style="margin-top:3px">${formatFxTimes(f)}</div>
           </div>
         </div>

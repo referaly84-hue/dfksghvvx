@@ -991,7 +991,7 @@ function registerPresence(data: any) {
   if (!id) return;
   const now = Date.now();
   const existing = activeClientsMap.get(id);
-  const watching = Boolean(data.watchingDraw || data.path && data.path.startsWith("#/draw"));
+  const watching = Boolean(data.watchingDraw || (data.path && (data.path.startsWith("/draw") || data.path.startsWith("#/draw"))));
   activeClientsMap.set(id, {
     id,
     ip: data.ip || existing?.ip || "",

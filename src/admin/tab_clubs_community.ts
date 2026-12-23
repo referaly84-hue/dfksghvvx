@@ -1,4 +1,5 @@
 import { setHtml } from "../safe_dom.ts";
+import { navigateApp } from "../router_utils.ts";
 import { mountTelegramBindingsWidget } from '../telegram_bindings_client.ts';
 import type { AdminTabRuntime } from './admin_shared.ts';
 
@@ -460,7 +461,7 @@ export async function renderAdminClubsCommunityTab(rt: AdminTabRuntime): Promise
     ab.querySelectorAll('[data-club-squad]').forEach((b: any) => b.onclick = () => {
       __cliCtx.CLUB_TID = b.dataset.clubSquad;
       __cliCtx.CT = 'squad';
-      location.hash = '#/club';
+      navigateApp('/club');
     });
     ab.querySelectorAll('[data-edit-rep]').forEach((b: any) => b.onclick = () => {
       const targetTeam = T.find((t: any) => t.id === b.dataset.editRep);
@@ -1154,7 +1155,7 @@ export async function renderAdminClubsCommunityTab(rt: AdminTabRuntime): Promise
       ab.querySelectorAll('#part_tbody [data-part-club]').forEach((b: any) => {
         b.onclick = () => {
           __cliCtx.CLUB_TID = b.dataset.partClub;
-          location.hash = '#/club';
+          navigateApp('/club');
         };
       });
       ab.querySelectorAll('#part_tbody [data-part-kick]').forEach((b: any) => {
@@ -1513,7 +1514,7 @@ export async function renderAdminClubsCommunityTab(rt: AdminTabRuntime): Promise
       ab.querySelectorAll('#ur_tbody [data-ur-club]').forEach((b: any) => {
         b.onclick = () => {
           __cliCtx.CLUB_TID = b.dataset.urClub;
-          location.hash = '#/club';
+          navigateApp('/club');
         };
       });
     };
