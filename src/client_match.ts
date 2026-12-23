@@ -106,18 +106,26 @@ async function pgMatch(app: any, id: any) {
     document.addEventListener('visibilitychange', onVisChange);
     __cliCtx.S.matchCleanup = cleanupLive;
 
-    const esTok = __cliCtx.S.tok ? '&token=' + encodeURIComponent(__cliCtx.S.tok) : '';
-    const es = new EventSource('/api/live/' + encodeURIComponent(id) + '?after=' + lastEvIdx() + esTok);
-    __cliCtx.S.es = es;
-    es.onopen = () => {
-      lastSseAt = Date.now();
-      hasOpened = true;
+    const sseHandle = {
+      readyState: 0,
+      _closed: false,
+      _ctrl: null as AbortController | null,
+      _retryTimer: null as any,
+      close() {
+        this._closed = true;
+        this.readyState = 2;
+        if (this._retryTimer) { clearTimeout(this._retryTimer); this._retryTimer = null; }
+        if (this._ctrl) { try { this._ctrl.abort(); } catch { } this._ctrl = null; }
+      }
     };
-    es.onmessage = (m: any) => {
-      if (!isAlive()) return;
+    __cliCtx.S.es = sseHandle;
+
+    let retryMs = 2000;
+    const handleSseMessage = (rawData: string) => {
+      if (!isAlive() || sseHandle._closed) return;
       lastSseAt = Date.now();
       let d: any;
-      try { d = JSON.parse(m.data); } catch { return; }
+      try { d = JSON.parse(rawData); } catch { return; }
       if (d.type === 'ping' || d.type === 'hello') return;
       if (d.type === 'snapshot') {
         if (d.stats) M.stats = d.stats;
@@ -140,10 +148,92 @@ async function pgMatch(app: any, id: any) {
         syncMatch(true);
       }
     };
-    es.onerror = () => {
-      if (!isAlive()) return;
-      syncMatch(false);
+
+    const scheduleReconnect = () => {
+      if (!isAlive() || sseHandle._closed) return;
+      sseHandle.readyState = 0;
+      if (sseHandle._retryTimer) clearTimeout(sseHandle._retryTimer);
+      sseHandle._retryTimer = setTimeout(() => {
+        sseHandle._retryTimer = null;
+        if (!sseHandle._closed && isAlive()) connectSse();
+      }, retryMs);
     };
+
+    const connectSse = async () => {
+      if (!isAlive() || sseHandle._closed) return;
+      const ctrl = new AbortController();
+      sseHandle._ctrl = ctrl;
+      sseHandle.readyState = 0;
+      const headers: Record<string, string> = {
+        Accept: 'text/event-stream',
+        'Last-Event-ID': String(lastEvIdx()),
+      };
+      if (__cliCtx.S.tok) headers['X-Token'] = String(__cliCtx.S.tok);
+      try {
+        const resp = await fetch('/api/live/' + encodeURIComponent(id) + '?after=' + lastEvIdx(), {
+          method: 'GET',
+          headers,
+          cache: 'no-store',
+          signal: ctrl.signal,
+        });
+        if (!isAlive() || sseHandle._closed) return;
+        if (!resp.ok || !resp.body) {
+          if (resp.status === 401 || resp.status === 403 || resp.status === 404) {
+            sseHandle.close();
+          } else {
+            scheduleReconnect();
+          }
+          syncMatch(false);
+          return;
+        }
+        sseHandle.readyState = 1;
+        lastSseAt = Date.now();
+        hasOpened = true;
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let dataLines: string[] = [];
+        const flushEvent = () => {
+          if (dataLines.length) {
+            const payload = dataLines.join('\n');
+            dataLines = [];
+            handleSseMessage(payload);
+          }
+        };
+        while (!sseHandle._closed && isAlive()) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let nlIdx: number;
+          while ((nlIdx = buffer.indexOf('\n')) !== -1) {
+            let line = buffer.slice(0, nlIdx);
+            buffer = buffer.slice(nlIdx + 1);
+            if (line.endsWith('\r')) line = line.slice(0, -1);
+            if (!line) {
+              flushEvent();
+            } else if (line.startsWith(':')) {
+              continue;
+            } else if (line.startsWith('data:')) {
+              dataLines.push(line.slice(5).replace(/^ /, ''));
+            } else if (line.startsWith('retry:')) {
+              const n = Number(line.slice(6).trim());
+              if (Number.isFinite(n) && n >= 500 && n <= 30000) retryMs = n;
+            }
+          }
+        }
+        flushEvent();
+        if (!sseHandle._closed && isAlive()) {
+          syncMatch(false);
+          scheduleReconnect();
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || sseHandle._closed || !isAlive()) return;
+        syncMatch(false);
+        scheduleReconnect();
+      }
+    };
+
+    void connectSse();
 
     pollTimer = setInterval(() => {
       if (!isAlive()) { cleanupLive(); return; }

@@ -746,7 +746,7 @@ app.use(async (req, res, next) => {
     req.me = null;
     return next();
   }
-  const token = String(req.headers["x-token"] || (req.path.startsWith("/api/live/") ? req.query?.token : "") || "").trim();
+  const token = String(req.headers["x-token"] || "").trim();
   const rawCode = req.headers["x-code"] || "";
   let session = token ? db.sessions[token] : null;
   if (rawCode && !isAuthRateLimited(req)) {
