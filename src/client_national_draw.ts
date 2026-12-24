@@ -1847,16 +1847,18 @@ function startDrawFromWarmup(app: any) {
   playFanfareSound();
   __cliCtx.toast('🎱 Официальная жеребьёвка началась! Лототрон запущен!');
 
-  __cliCtx.api('/draw/tg-event', {
-    type: 'draw_start',
-    payload: { tournament: DRAW_CTX.tourn }
-  }).then((res: any) => {
-    if (res && res.viewers) {
-      DRAW_CTX.viewers = Math.max(DRAW_CTX.viewers, res.viewers);
-      DRAW_CTX.peakViewers = Math.max(DRAW_CTX.peakViewers, DRAW_CTX.viewers);
-      updateDrawViewersDisplay();
-    }
-  }).catch(() => {});
+  if (__cliCtx.S.me?.role === 'admin' || DRAW_CTX.data?.isAdmin) {
+    __cliCtx.api('/draw/tg-event', {
+      type: 'draw_start',
+      payload: { tournament: DRAW_CTX.tourn }
+    }).then((res: any) => {
+      if (res && res.viewers) {
+        DRAW_CTX.viewers = Math.max(DRAW_CTX.viewers, res.viewers);
+        DRAW_CTX.peakViewers = Math.max(DRAW_CTX.peakViewers, DRAW_CTX.viewers);
+        updateDrawViewersDisplay();
+      }
+    }).catch(() => {});
+  }
 
   if (DRAW_CTX.step < DRAW_CTX.maxSteps) {
     DRAW_CTX.auto = true;
@@ -2609,17 +2611,20 @@ async function stepDraw(app: any) {
     dramaLevel: 'normal'
   };
 
-  try {
-    const res = await __cliCtx.api('/draw/commentary', {
-      tournament: DRAW_CTX.tourn,
-      step: DRAW_CTX.step,
-      team: drawnTeam,
-      targetSlot,
-      assignedGroup: targetGroup,
-      rivalsInSlot: rivals
-    });
-    if (res && res.commentator) commentaryData = res;
-  } catch (e: any) {}
+  const isDrawAdmin = Boolean(__cliCtx.S.me?.role === 'admin' || DRAW_CTX.data?.isAdmin);
+  if (isDrawAdmin) {
+    try {
+      const res = await __cliCtx.api('/draw/commentary', {
+        tournament: DRAW_CTX.tourn,
+        step: DRAW_CTX.step,
+        team: drawnTeam,
+        targetSlot,
+        assignedGroup: targetGroup,
+        rivalsInSlot: rivals
+      });
+      if (res && res.commentator) commentaryData = res;
+    } catch (e: any) {}
+  }
 
   DRAW_CTX.history.push({
     team: drawnTeam,
@@ -2629,22 +2634,24 @@ async function stepDraw(app: any) {
 
   speakCommentator(commentaryData.commentator);
 
-  __cliCtx.api('/draw/tg-event', {
-    type: 'ball',
-    payload: {
-      teamName: drawnTeam.name,
-      slot: targetSlot,
-      commentator: commentaryData.commentator,
-      guest: commentaryData.guest,
-      isDerby: commentaryData.dramaLevel === 'derby'
-    }
-  }).then((res: any) => {
-    if (res && res.viewers) {
-      DRAW_CTX.viewers = Math.max(DRAW_CTX.viewers, res.viewers);
-      DRAW_CTX.peakViewers = Math.max(DRAW_CTX.peakViewers, DRAW_CTX.viewers);
-      updateDrawViewersDisplay();
-    }
-  }).catch(() => {});
+  if (isDrawAdmin) {
+    __cliCtx.api('/draw/tg-event', {
+      type: 'ball',
+      payload: {
+        teamName: drawnTeam.name,
+        slot: targetSlot,
+        commentator: commentaryData.commentator,
+        guest: commentaryData.guest,
+        isDerby: commentaryData.dramaLevel === 'derby'
+      }
+    }).then((res: any) => {
+      if (res && res.viewers) {
+        DRAW_CTX.viewers = Math.max(DRAW_CTX.viewers, res.viewers);
+        DRAW_CTX.peakViewers = Math.max(DRAW_CTX.peakViewers, DRAW_CTX.viewers);
+        updateDrawViewersDisplay();
+      }
+    }).catch(() => {});
+  }
 
   if (commentaryData.dramaLevel === 'derby' || drawnTeam.pot === 1 || DRAW_CTX.step === DRAW_CTX.maxSteps) {
     playFanfareSound();
@@ -2664,10 +2671,12 @@ async function stepDraw(app: any) {
     }
 
     const tName = isRpl ? 'Кубок России (Путь РПЛ)' : 'Кубок России (Путь Регионов)';
-    __cliCtx.api('/draw/tg-event', {
-      type: 'finish',
-      payload: { tournamentName: tName, summary: summaryText }
-    }).catch(() => {});
+    if (isDrawAdmin) {
+      __cliCtx.api('/draw/tg-event', {
+        type: 'finish',
+        payload: { tournamentName: tName, summary: summaryText }
+      }).catch(() => {});
+    }
 
     loadDrawAiScript('postdraw', DRAW_CTX.tourn, true);
     if (!DRAW_CTX.auto) {

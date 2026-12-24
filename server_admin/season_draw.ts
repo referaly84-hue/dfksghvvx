@@ -1728,19 +1728,29 @@ __srvCtx.app.post("/api/admin/draw/clear-groups", __srvCtx.admin, (req, res) => 
 ${cleared.join("\n")}`
   });
 });
-__srvCtx.app.post("/api/draw/tg-event", (req, res) => {
+__srvCtx.app.post("/api/draw/tg-event", __srvCtx.admin, (req, res) => {
   const { type, payload } = req.body || {};
-  if (!type || !payload) return res.json({ ok: 1 });
+  if (!type || typeof type !== "string" || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return __srvCtx.fail(res, "Некорректные данные события жеребьёвки", 400);
+  }
+  const allowedTypes = new Set(["warmup", "draw_start", "ball", "finish"]);
+  if (!allowedTypes.has(type)) {
+    return __srvCtx.fail(res, "Неизвестный тип события жеребьёвки", 400);
+  }
+  const clip = (v: any, max = 500) => String(v ?? "").trim().slice(0, max);
   const appUrl = (process.env.APP_URL || __srvCtx.db.settings?.siteUrl || "http://localhost:3000").replace(/\/+$/, "");
   if (__srvCtx.db.liveDraw) {
     __srvCtx.db.liveDraw.viewers = getDrawRealViewersCount();
+    __srvCtx.save("liveDraw");
   }
-  __srvCtx.save(["tournaments", "fixtures", "liveDraw", "settings"]);
   try {
     const drawComp = "cup";
     const sendDraw = (msg: string) => __srvCtx.tgComp(drawComp, msg, { ruleKey: "transfersAndNews", kind: "draw" });
     if (type === "warmup") {
-      const { speaker, role, text } = payload;
+      const speaker = clip(payload.speaker, 100);
+      const role = clip(payload.role, 120);
+      const text = clip(payload.text, 800);
+      if (!text) return __srvCtx.fail(res, "Пустой текст реплики", 400);
       sendDraw(`\u{1F399} <b>\u041F\u0440\u0435-\u0448\u043E\u0443 \u0436\u0435\u0440\u0435\u0431\u044C\u0451\u0432\u043A\u0438 \xB7 ${__srvCtx.esc(speaker)} (${__srvCtx.esc(role)}):</b>
 
 \xAB${__srvCtx.esc(text)}\xBB
@@ -1753,7 +1763,11 @@ __srvCtx.app.post("/api/draw/tg-event", (req, res) => {
 
 \u{1F4FA} <b>\u0421\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u043F\u0440\u044F\u043C\u043E\u0439 \u044D\u0444\u0438\u0440:</b> ${appUrl}/#/draw`);
     } else if (type === "ball") {
-      const { teamName, slot, commentator, guest, isDerby } = payload;
+      const teamName = clip(payload.teamName, 120);
+      const slot = clip(payload.slot, 120);
+      const commentator = clip(payload.commentator, 800);
+      const guest = clip(payload.guest, 500);
+      const isDerby = Boolean(payload.isDerby);
       sendDraw(`\u{1F3B1} <b>\u0416\u0435\u0440\u0435\u0431\u044C\u0451\u0432\u043A\u0430 \xB7 ${__srvCtx.esc(slot)}</b>
 \u041A\u043B\u0443\u0431: <b>${__srvCtx.esc(teamName)}</b>
 ` + (isDerby ? `
@@ -1764,7 +1778,8 @@ __srvCtx.app.post("/api/draw/tg-event", (req, res) => {
 ` : "") + `
 \u{1F4FA} <b>\u041F\u0440\u044F\u043C\u043E\u0439 \u044D\u0444\u0438\u0440:</b> ${appUrl}/#/draw`);
     } else if (type === "finish") {
-      const { tournamentName, summary } = payload;
+      const tournamentName = clip(payload.tournamentName, 160);
+      const summary = clip(payload.summary, 2000);
       sendDraw(`\u{1F3C6} <b>\u0416\u0415\u0420\u0415\u0411\u042C\u0401\u0412\u041A\u0410 \xAB${__srvCtx.esc(tournamentName)}\xBB \u0423\u0421\u041F\u0415\u0428\u041D\u041E \u0417\u0410\u0412\u0415\u0420\u0428\u0415\u041D\u0410!</b>
 
 ${__srvCtx.esc(summary)}
@@ -1950,7 +1965,7 @@ __srvCtx.app.post("/api/admin/draw/apply-cup-regions", __srvCtx.admin, async (re
 __srvCtx.app.post("/api/admin/draw/apply-media-cup", __srvCtx.admin, async (_req, res) => {
   res.status(410).json({ ok: 0, error: "Медиалига и Кубок Медиалиги отключены. Медиаклубы участвуют в Кубке России (Путь регионов)." });
 });
-__srvCtx.app.post("/api/draw/commentary", async (req, res) => {
+__srvCtx.app.post("/api/draw/commentary", __srvCtx.admin, async (req, res) => {
   const { tournament, step, team: teamObj, targetSlot, assignedGroup, rivalsInSlot = [] } = req.body || {};
   if (!teamObj) {
     return res.status(400).json({ ok: 0, error: "Не переданы данные команды." });
