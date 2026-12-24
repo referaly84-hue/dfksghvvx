@@ -1679,10 +1679,13 @@ function executeTransferIfBothApproved(t: any) {
         if (t.type === "exchange" && pSwap && seller?.id && __srvCtx.recordTransferArrivalDramaCooling) {
           __srvCtx.recordTransferArrivalDramaCooling(__srvCtx.getDramaCtx(), seller.id, pSwap);
         }
-      } catch {}
+      } catch (err: any) {
+        console.warn("[Transfers] Failed to record arrival drama cooling (swap):", err?.message || err);
+      }
       try {
         __srvCtx.tgNotifyTransfer(t, p, pSwap);
-      } catch {
+      } catch (err: any) {
+        console.warn("[Transfers] Failed to send transfer notification:", err?.message || err);
       }
     }
     return true;
@@ -1858,7 +1861,9 @@ function finalizeApprovedTransferRequest(r: any) {
     if (buyer?.id && __srvCtx.recordTransferArrivalDramaCooling) {
       __srvCtx.recordTransferArrivalDramaCooling(__srvCtx.getDramaCtx(), buyer.id, newPlayer);
     }
-  } catch {}
+  } catch (err: any) {
+    console.warn("[Transfers] Failed to record arrival drama cooling (external):", err?.message || err);
+  }
   __srvCtx.tgNotifyTransfer(extTr, newPlayer);
   return { status: "approved", scheduled: false, executed: true, budget: buyer?.budget, player: newPlayer };
 }
@@ -2951,7 +2956,9 @@ __srvCtx.app.post("/api/club/transfer/respond", __srvCtx.needClub, (req: any, re
         if (mood && (mood.wantsToLeave || mood.score < 52)) {
           __srvCtx.recordTransferRejectionDramaImpact(__srvCtx.getDramaCtx(), req.tid, t.pid);
         }
-      } catch {}
+      } catch (err: any) {
+        console.warn("[Transfers] Failed to record rejection drama impact:", err?.message || err);
+      }
     }
     __srvCtx.save(["transfers", "clubDrama"]);
     return res.json({ ok: 1, rejected: true, message: `\u0412\u044B \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u043B\u0438 \u0441\u0434\u0435\u043B\u043A\u0443 \u043F\u043E \u0438\u0433\u0440\u043E\u043A\u0443 ${t.playerName}.` });
@@ -3952,7 +3959,8 @@ __srvCtx.app.post("/api/admin/transfermarkt/parse", __srvCtx.admin, async (req: 
             }
           }
         }
-      } catch {
+      } catch (err: any) {
+        console.warn("[Transfers] Non-critical transfer post-hook failed:", err?.message || err);
       }
     }
 
@@ -4025,7 +4033,8 @@ __srvCtx.app.post("/api/admin/transfermarkt/parse", __srvCtx.admin, async (req: 
               };
             });
           }
-        } catch {
+        } catch (err: any) {
+          console.warn("[Transfers] Non-critical transfer follow-up failed:", err?.message || err);
         }
       }
     }

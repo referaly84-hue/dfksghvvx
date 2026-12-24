@@ -566,7 +566,7 @@ function ensureApprovedFriendlyFixtures() {
         delete f.awayLabel;
       }
       __srvCtx.db.fixtures.push(f);
-      try { __srvCtx.assignFixtureWeather(f); } catch {}
+      try { __srvCtx.assignFixtureWeather(f); } catch (err: any) { console.warn("[ClubOps] assignFixtureWeather failed:", err?.message || err); }
       r.fixtureId = f.id;
       ch = true;
     }
@@ -1220,7 +1220,8 @@ function purgeAllClubFriendlies() {
     if (typeof __srvCtx.mcache !== "undefined" && __srvCtx.mcache) __srvCtx.mcache.delete(fid);
     try {
       __srvCtx.pgDeleteMatch(fid);
-    } catch {
+    } catch (err: any) {
+      console.warn("[ClubOps] pgDeleteMatch failed:", err?.message || err);
     }
     const fp = __srvCtx.path3.join(__srvCtx.MDIR, fid + ".json");
     __srvCtx.fs3.promises.unlink(fp).catch(() => {});
@@ -1234,7 +1235,8 @@ function purgeAllClubFriendlies() {
   }
   try {
     __srvCtx.invalidateAgg();
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] invalidateAgg failed:", err?.message || err);
   }
   return removedIds.size;
 }
@@ -2125,7 +2127,8 @@ __srvCtx.app.post("/api/club/squad/nation", __srvCtx.needClub, (req, res) => {
   __srvCtx.save("squadEditRequests");
   try {
     __srvCtx.tg(`🛂 <b>${__srvCtx.esc(tm?.name)}</b>: запрос на смену гражданства игрока <b>${__srvCtx.esc(p.name)}</b> (${__srvCtx.esc(prev || "—")} → <b>${__srvCtx.esc(nat)}</b>). Ожидает одобрения администратора.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send nationality change TG alert:", err?.message || err);
   }
   res.json({
     ok: 1,
@@ -2216,7 +2219,8 @@ __srvCtx.app.post("/api/club/squad/positions", __srvCtx.needClub, (req, res) => 
     const prevStr = [p.pos, ...prevAlts].join("/");
     const nextStr = [nextPos, ...nextAlts].join("/");
     __srvCtx.tg(`🧭 <b>${__srvCtx.esc(tm?.name)}</b>: запрос на смену позиций игрока <b>${__srvCtx.esc(p.name)}</b> (${__srvCtx.esc(prevStr)} → <b>${__srvCtx.esc(nextStr)}</b>). Ожидает одобрения администратора.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send position change TG alert:", err?.message || err);
   }
   res.json({
     ok: 1,
@@ -2636,7 +2640,8 @@ __srvCtx.app.post("/api/club/coach/dismiss", __srvCtx.needClub, (req, res) => {
   __srvCtx.save(["teams", "budgetHistory", "clubNotifications"]);
   try {
     __srvCtx.tg(`🚪 <b>${__srvCtx.esc(clubName)}</b> отправил в отставку ${role === "head" ? "главного тренера" : "специалиста"} <b>${__srvCtx.esc(m.name)}</b>${reason ? ` (${__srvCtx.esc(reason)})` : ""}. Теперь специалист доступен на рынке свободных тренеров.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send coach dismissal TG alert:", err?.message || err);
   }
   res.json({
     ok: 1,
@@ -3398,7 +3403,8 @@ __srvCtx.app.post("/api/club/staff/set", __srvCtx.needClub, (req, res) => {
     __srvCtx.save("coachRequests");
     try {
       __srvCtx.tg(`\u{1F454} <b>${__srvCtx.esc(tm?.name)}</b>: \u0437\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0437\u0430\u043C\u0435\u043D\u0443 (${__srvCtx.esc(roleTitle)}) \u2014 <b>${__srvCtx.esc(name)}</b>${occ.currentName ? ` (\u0432\u043C\u0435\u0441\u0442\u043E ${__srvCtx.esc(occ.currentName)})` : ""}. \u041E\u0436\u0438\u0434\u0430\u0435\u0442 \u043E\u0434\u043E\u0431\u0440\u0435\u043D\u0438\u044F \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430.`);
-    } catch {
+    } catch (err: any) {
+      console.warn("[ClubOps] Failed to send staff replacement TG alert:", err?.message || err);
     }
     return res.json({
       ok: 1,
@@ -3451,7 +3457,8 @@ __srvCtx.app.post("/api/club/staff/set", __srvCtx.needClub, (req, res) => {
   __srvCtx.save(["coaches", "staff", "teams", "clubDrama"]);
   try {
     __srvCtx.tg(`\u{1F9D1}\u200D\u{1F3EB} <b>${__srvCtx.esc(tm?.name)}</b>: \u043D\u0430\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u043D\u0430 \u0432\u0430\u043A\u0430\u043D\u0442\u043D\u0443\u044E \u0434\u043E\u043B\u0436\u043D\u043E\u0441\u0442\u044C \u2014 ${__srvCtx.esc(meta.title || role)}: <b>${__srvCtx.esc(name)}</b>. \u041E\u0436\u0438\u0434\u0430\u0435\u0442 \u043F\u043E\u0440\u0442\u0440\u0435\u0442\u0430 \u0418\u0418.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send vacant staff TG alert:", err?.message || err);
   }
   res.json({
     ok: 1,
@@ -3652,7 +3659,8 @@ __srvCtx.app.post("/api/club/staff/offer", __srvCtx.needClub, (req, res) => {
     __srvCtx.tg(isFreeAgent
       ? `\u{1F9D1}\u200D\u{1F3EB} \u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0433\u043E \u0442\u0440\u0435\u043D\u0435\u0440\u0430: <b>${__srvCtx.esc(buyer.name)}</b> \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0435\u0442 \u043A\u043E\u043D\u0442\u0440\u0430\u043A\u0442 <b>${__srvCtx.esc(m.name)}</b> (${__srvCtx.esc(o.roleTitle)}).`
       : `\u{1F9D1}\u200D\u{1F3EB} \u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0441\u043F\u0435\u0446\u0438\u0430\u043B\u0438\u0441\u0442\u0430: <b>${__srvCtx.esc(buyer.name)}</b> \u0445\u043E\u0447\u0435\u0442 <b>${__srvCtx.esc(m.name)}</b> (${__srvCtx.esc(o.roleTitle)}) \u0438\u0437 \xAB${__srvCtx.esc(seller!.name)}\xBB \u0437\u0430 ${__srvCtx.esc(feeStr)}.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send staff hire request TG alert:", err?.message || err);
   }
   res.json({
     ok: 1,
@@ -3780,7 +3788,8 @@ function executeStaffOfferIfApproved(o: any): { executed: boolean; error?: strin
     __srvCtx.tg(seller
       ? `\u2705 \u0428\u0442\u0430\u0431: <b>${__srvCtx.esc(m.name)}</b> (${__srvCtx.esc(meta.title)}) \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442 \u0438\u0437 \xAB${__srvCtx.esc(seller.name)}\xBB \u0432 \xAB${__srvCtx.esc(buyer.name)}\xBB (${__srvCtx.esc(o.fee)}).`
       : `\u2705 \u0428\u0442\u0430\u0431: \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u044B\u0439 \u0442\u0440\u0435\u043D\u0435\u0440 <b>${__srvCtx.esc(m.name)}</b> (${__srvCtx.esc(meta.title)}) \u0432\u043E\u0437\u0433\u043B\u0430\u0432\u0438\u043B \xAB${__srvCtx.esc(buyer.name)}\xBB.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send free coach hire TG alert:", err?.message || err);
   }
   return { executed: true };
 }
@@ -4063,7 +4072,8 @@ function tryFinalizeFriendly(r: any): { executed: boolean; error?: string } {
 \u{1F4B6} \u0411\u044E\u0434\u0436\u0435\u0442 \u043C\u0430\u0442\u0447\u0430: <b>${__srvCtx.esc(__srvCtx.fmtEuro(budget))}</b>${privLine}${fmtLine}${subFmtLine}${tbLine}${varLine}
 <i>${__srvCtx.esc(r.conditions)}</i>`);
     }
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send staff notification TG alert:", err?.message || err);
   }
   return { executed: true };
 }
@@ -4210,7 +4220,8 @@ __srvCtx.app.post("/api/club/friendly/intra/request", __srvCtx.needClub, (req, r
 Требуется решение администратора.`;
     if (friendlyPrivacy === "closed") __srvCtx.enqueueClubTgMessage([A.id], intraReqMsg);
     else __srvCtx.tg(intraReqMsg);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send intra-club friendly TG alert:", err?.message || err);
   }
   res.json({
     ok: 1,
@@ -4350,7 +4361,8 @@ __srvCtx.app.post("/api/club/friendly/request", __srvCtx.needClub, (req, res) =>
 ${needClub2 ? "\u041D\u0443\u0436\u043D\u044B \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u044F \u043A\u043B\u0443\u0431\u0430-\u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u0438 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430." : "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430."}`;
     if (friendlyPrivacy === "closed") __srvCtx.enqueueClubTgMessage([A.id, needClub2 ? B.id : ""], frReqMsg);
     else __srvCtx.tg(frReqMsg);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send friendly request TG alert:", err?.message || err);
   }
   res.json({
     ok: 1,
@@ -4450,7 +4462,8 @@ __srvCtx.app.post("/api/club/friendly/national/request", __srvCtx.needClub, (req
     const ntMsg = `🇷🇺 <b>Заявка на матч со сборной</b>\n«${__srvCtx.esc(A.name)}» — «${__srvCtx.esc(B.name)}»\n🎮 Игровое: <b>${__srvCtx.esc(gameDate)} ${__srvCtx.esc(gameTime)}</b>\n⏰ Настоящее: <b>${__srvCtx.esc(realDate)} ${__srvCtx.esc(realTime)} МСК</b>\n📺 Оплачено просмотрами рекламы: ${__srvCtx.NT_FRIENDLY_REQUIRED_ADS}${privLine}${fmtLine}${subFmtLine}${tbLine}${varLine}\n<i>${__srvCtx.esc(conditions)}</i>`;
     if (friendlyPrivacy === "closed") __srvCtx.enqueueClubTgMessage([A.id], ntMsg);
     else __srvCtx.tgComp(type === "u21" ? "national_u21" : "national", ntMsg, { ruleKey: "transfersAndNews", kind: "nt_friendly" });
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubOps] Failed to send national friendly TG alert:", err?.message || err);
   }
   res.json({ ok: 1, request: pubFriendly(r), message: `Заявка отправлена администратору. При отказе или отклонении на счёт клуба вернутся ${__srvCtx.NT_FRIENDLY_REFUND_ADS} просмотров.`, ads: __srvCtx.getNtFriendlyAdSummary(__srvCtx.db, A.id) });
 });

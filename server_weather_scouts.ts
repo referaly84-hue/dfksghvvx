@@ -142,7 +142,8 @@ function pgMarkFixtureSynced(id: any, fObj: any, preJson?: string, prePos?: numb
     const pos = prePos !== void 0 ? prePos : (oldEntry ? oldEntry.pos : 0);
     const json = preJson !== void 0 ? preJson : __srvCtx.jstr(fObj);
     prev.set(id, { pos, json, h: __srvCtx.md5(pos + "|" + json) });
-  } catch {
+  } catch (err: any) {
+    console.warn("[WeatherScouts] Failed to snapshot cache entry:", err?.message || err);
   }
 }
 
@@ -1688,7 +1689,9 @@ function getOrCreateCityClimate(cityInput: string) {
       if (wLoc && (geoTrn?.country || !wLoc.isCustomPlace || wLoc.country !== "\u0420\u043E\u0441\u0441\u0438\u044F")) {
         geoWorld = wLoc;
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[WeatherScouts] Failed to resolve world geo location:", err?.message || err);
+    }
   }
   const lat = Number(geoTeam?.lat ?? geoStatic?.lat ?? geoStadium?.lat ?? geoWorld?.lat ?? 55.75);
   const lon = Number(geoTeam?.lon ?? geoStatic?.lon ?? geoStadium?.lon ?? geoWorld?.lon ?? 37.62);
@@ -1847,7 +1850,8 @@ async function resolveCityCoords(cityInput: string) {
         }
       }
     }
-  } catch {
+  } catch (err: any) {
+    console.warn("[WeatherScouts] Weather lookup failed, using climate fallback:", err?.message || err);
   }
   const fb = getOrCreateCityClimate(city);
   const res = { lat: Number(fb.lat ?? 55.75), lon: Number(fb.lon ?? 37.62), elevationM: Number(fb.elevationM ?? 120) };
@@ -2992,7 +2996,9 @@ function resolveFlyeroApiKey(): string {
     pushPath(path3.join(modDir, "data", "secrets"));
     pushPath(path3.join(modDir, "data", "secret.json"));
     pushPath(path3.join(modDir, "data", "secrets.json"));
-  } catch {}
+  } catch (err: any) {
+    console.warn("[Secrets] Failed to resolve candidate secrets path (Flyero):", err?.message || err);
+  }
   pushPath("/etc/secrets/secret");
   pushPath("/etc/secrets/secrets");
   pushPath("/run/secrets/secret");
@@ -3049,7 +3055,9 @@ function resolveFlyeroApiKey(): string {
         const plain = __srvCtx.cleanSecretKeyValue(nonEmptyLines[0]);
         if (plain && !/\s/.test(plain)) return plain;
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Secrets] Failed to read Flyero secret file:", err?.message || err);
+    }
     return "";
   };
 
@@ -3075,7 +3083,9 @@ function resolveFlyeroApiKey(): string {
           if (val) return val;
         }
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Secrets] Failed to inspect Flyero secret candidate:", err?.message || err);
+    }
   }
   return "";
 }
@@ -3126,7 +3136,9 @@ function resolveMgramApiKey(): string {
     pushPath(path3.join(modDir, "data", "secrets"));
     pushPath(path3.join(modDir, "data", "secret.json"));
     pushPath(path3.join(modDir, "data", "secrets.json"));
-  } catch {}
+  } catch (err: any) {
+    console.warn("[Secrets] Failed to resolve candidate secrets path (Mgram):", err?.message || err);
+  }
   pushPath("/etc/secrets/secret");
   pushPath("/etc/secrets/secrets");
   pushPath("/run/secrets/secret");
@@ -3180,7 +3192,9 @@ function resolveMgramApiKey(): string {
         const plain = __srvCtx.cleanSecretKeyValue(nonEmptyLines[0]);
         if (plain && !/\s/.test(plain)) return plain;
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Secrets] Failed to read Mgram secret file:", err?.message || err);
+    }
     return "";
   };
 
@@ -3206,7 +3220,9 @@ function resolveMgramApiKey(): string {
           if (val) return val;
         }
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Secrets] Failed to inspect Mgram secret candidate:", err?.message || err);
+    }
   }
   return "";
 }

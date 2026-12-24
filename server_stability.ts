@@ -209,7 +209,9 @@ export function createStabilityController(ctx: StabilityContext) {
 
   try {
     fs.mkdirSync(backupsDir, { recursive: true });
-  } catch {}
+  } catch (err: any) {
+    console.warn("[Stability] Failed to create backupsDir:", err?.message || err);
+  }
 
   let incidents: StabilityIncident[] = [];
   let backupsIndex: BackupRecord[] = [];
@@ -334,7 +336,9 @@ export function createStabilityController(ctx: StabilityContext) {
         }
         if (dirty) saveDiskIncidentsSoon();
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Stability] Failed to load monitor_incidents.json:", err?.message || err);
+    }
   }
 
   let diskIncidentsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -350,7 +354,9 @@ export function createStabilityController(ctx: StabilityContext) {
           await fs.promises.mkdir(dataDir, { recursive: true });
           await fs.promises.writeFile(incidentsFile + ".tmp", payload);
           await fs.promises.rename(incidentsFile + ".tmp", incidentsFile);
-        } catch {}
+        } catch (err: any) {
+          console.warn("[Stability] Failed to persist monitor_incidents.json:", err?.message || err);
+        }
       });
     }, 350);
     diskIncidentsTimer.unref?.();
@@ -364,7 +370,9 @@ export function createStabilityController(ctx: StabilityContext) {
       if (Array.isArray(parsed)) {
         backupsIndex = parsed.filter((b) => b && SAFE_BACKUP_ID_RE.test(String(b.id || "")));
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Stability] Failed to load backups index:", err?.message || err);
+    }
   }
 
   let diskIndexWriteChain: Promise<void> = Promise.resolve();
@@ -966,10 +974,14 @@ export function createStabilityController(ctx: StabilityContext) {
               const mid = file.slice(0, -5);
               matchesObj[mid] = parsed;
               matchesCount++;
-            } catch {}
+            } catch (err: any) {
+              console.warn("[Stability] Skipping unreadable match file during backup:", err?.message || err);
+            }
           }
         }
-      } catch {}
+      } catch (err: any) {
+        console.warn("[Stability] Failed to scan matches directory during backup:", err?.message || err);
+      }
     }
 
     const fixtures = Array.isArray(rawDb.fixtures) ? rawDb.fixtures : [];
@@ -1026,7 +1038,9 @@ export function createStabilityController(ctx: StabilityContext) {
     if (backupInFlight) {
       try {
         await backupInFlight;
-      } catch {}
+      } catch (err: any) {
+        console.warn("[Stability] Previous backup task failed:", err?.message || err);
+      }
     }
 
     const run = async (): Promise<BackupRecord | null> => {
@@ -1196,7 +1210,9 @@ export function createStabilityController(ctx: StabilityContext) {
           },
           gzBuf,
         };
-      } catch {}
+      } catch (err: any) {
+        console.warn("[Stability] Failed to read backup archive metadata:", err?.message || err);
+      }
     }
     if (ctx.getPgActive()) {
       try {
@@ -1270,7 +1286,9 @@ export function createStabilityController(ctx: StabilityContext) {
       const mdir = ctx.getMatchesDir();
       try {
         await fs.promises.mkdir(mdir, { recursive: true });
-      } catch {}
+      } catch (err: any) {
+        console.warn("[Stability] Failed to ensure matches dir during restore:", err?.message || err);
+      }
       for (const [mid, mData] of Object.entries(parsed.matches)) {
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(mid)) continue;
         matchesMap.set(mid, mData);
@@ -1279,7 +1297,9 @@ export function createStabilityController(ctx: StabilityContext) {
           try {
             await fs.promises.writeFile(mPath + ".tmp", JSON.stringify(mData));
             await fs.promises.rename(mPath + ".tmp", mPath);
-          } catch {}
+          } catch (err: any) {
+            console.warn(`[Stability] Failed to restore match file ${mid}:`, err?.message || err);
+          }
         }
       }
     }
@@ -1292,7 +1312,9 @@ export function createStabilityController(ctx: StabilityContext) {
           if (Array.isArray(rM?.rows)) {
             matchesForPg = new Map(rM.rows.map((row: any) => [row.id, row.data]));
           }
-        } catch {}
+        } catch (err: any) {
+          console.warn("[Stability] Failed to load PG matches before restore:", err?.message || err);
+        }
       }
       await ctx.pgImportAll({
         db: restoredDb,
@@ -1325,7 +1347,9 @@ export function createStabilityController(ctx: StabilityContext) {
     if (diskPath && fs.existsSync(diskPath)) {
       try {
         fs.unlinkSync(diskPath);
-      } catch {}
+      } catch (err: any) {
+        console.warn("[Stability] Failed to remove old backup file:", err?.message || err);
+      }
     }
     if (ctx.getPgActive()) {
       try {

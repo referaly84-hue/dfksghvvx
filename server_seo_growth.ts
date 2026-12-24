@@ -221,7 +221,9 @@ export function registerGrowthSeoRoutes(h: GrowthRouteHelpers) {
     let host = "";
     try {
       host = new URL(baseUrl).host;
-    } catch {}
+    } catch (err: any) {
+      console.warn("[SEO] Invalid baseUrl in share block:", err?.message || err);
+    }
 
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=1800");
@@ -303,7 +305,9 @@ export function registerGrowthSeoRoutes(h: GrowthRouteHelpers) {
     let hostLabel = "axioaxio.ru";
     try {
       hostLabel = new URL(baseUrl).host;
-    } catch {}
+    } catch (err: any) {
+      console.warn("[SEO] Invalid baseUrl for og label:", err?.message || err);
+    }
 
     const png = await renderOgCardPng({
       cacheKey: `club:${team.id}:${season}:${squadCount}`,
@@ -339,13 +343,17 @@ export function registerGrowthSeoRoutes(h: GrowthRouteHelpers) {
     try {
       const tbl = h.table(comp.id);
       if (Array.isArray(tbl) && tbl[0]?.name) leaderName = `${tbl[0].name}`.slice(0, 14);
-    } catch {}
+    } catch (err: any) {
+      console.warn("[SEO] Failed to read league leader for OG card:", err?.message || err);
+    }
 
     const baseUrl = resolveSiteUrl(req);
     let hostLabel = "axioaxio.ru";
     try {
       hostLabel = new URL(baseUrl).host;
-    } catch {}
+    } catch (err: any) {
+      console.warn("[SEO] Invalid baseUrl for OG card host:", err?.message || err);
+    }
 
     const png = await renderOgCardPng({
       cacheKey: `league:${comp.id}:${season}:${doneCount}:${leaderName}`,

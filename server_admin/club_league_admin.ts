@@ -130,7 +130,8 @@ function applyTechDefeat(f: any, pr: any) {
     __srvCtx.tgMatchBroadcast(f, f?.comp || "rpl", `⚠️ <b>Техническое поражение (${f.hg}:${f.ag})</b>
 ${__srvCtx.esc(hName)} — ${__srvCtx.esc(aName)}
 ${__srvCtx.esc(f.note)}`, { ruleKey: "liveMatchEvents", kind: "tech_defeat" });
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubLeagueAdmin] Failed to send tech defeat Telegram alert:", err?.message || err);
   }
   return true;
 }
@@ -2422,14 +2423,15 @@ __srvCtx.app.post("/api/admin/fixture/tech-defeat", __srvCtx.admin, (req, res) =
   if (String(f.comp || "").startsWith("tournament_")) __srvCtx.advanceSeasonalTournament(__srvCtx.getCampsCtx(), f.comp);
   __srvCtx.saveNow(false, ["fixtures", "cupState2026", "tournaments", "referees", "predictions", "settings"]);
   if (wasLive) {
-    try { __srvCtx.pushLive(f.id, { type: "end" }); } catch {}
+    try { __srvCtx.pushLive(f.id, { type: "end" }); } catch (err: any) { console.warn("[ClubLeagueAdmin] pushLive end failed:", err?.message || err); }
   }
   void __srvCtx.maybeSendRoundAwardsToTg(f);
   try {
-    const siteLink = __srvCtx.db?.settings?.siteUrl ? `\n${__srvCtx.esc(__srvCtx.db.settings.siteUrl)}/#/match/${f.id}` : "";
+    const siteLink = __srvCtx.db?.settings?.siteUrl ? `\n${__srvCtx.esc(__srvCtx.db.settings.siteUrl)}/match/${f.id}` : "";
     const closedLine = __srvCtx.isClosedFriendly(f) ? "🔒 <i>Закрытый формат (только в боте команд)</i>\n" : "";
     __srvCtx.tgMatchBroadcast(f, f?.comp || "rpl", `${closedLine}⚠️ <b>Техническое поражение (${f.hg}:${f.ag})</b>\n${__srvCtx.esc(homeName)} — ${__srvCtx.esc(awayName)}\n${__srvCtx.esc(f.note)}${siteLink}`, { ruleKey: "liveMatchEvents", kind: "tech_defeat" });
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubLeagueAdmin] Failed to broadcast tech defeat:", err?.message || err);
   }
   res.json({ ok: 1, fixture: __srvCtx.pubFx(f) });
 });
@@ -3007,7 +3009,8 @@ __srvCtx.app.post("/api/admin/coach-request/respond", __srvCtx.admin, (req, res)
     __srvCtx.save(["staff", "coaches"]);
     try {
       __srvCtx.tg(`\u2705 \u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440 \u043E\u0434\u043E\u0431\u0440\u0438\u043B \u0437\u0430\u043C\u0435\u043D\u0443 (${__srvCtx.esc(roleTitle)}) \u0432 <b>${__srvCtx.esc(tm.name)}</b>: <b>${__srvCtx.esc(member.name)}</b>${r.prevName ? ` (\u0432\u043C\u0435\u0441\u0442\u043E ${__srvCtx.esc(r.prevName)})` : ""}.`);
-    } catch {
+    } catch (err: any) {
+      console.warn("[ClubLeagueAdmin] Failed to notify coach approval:", err?.message || err);
     }
     return res.json({ ok: 1, approved: true, member, request: __srvCtx.coachRequestView(r), message: `\u0417\u0430\u043C\u0435\u043D\u0430 \u043E\u0434\u043E\u0431\u0440\u0435\u043D\u0430 (${roleTitle}): ${member.name}` });
   }
@@ -3018,7 +3021,8 @@ __srvCtx.app.post("/api/admin/coach-request/respond", __srvCtx.admin, (req, res)
   __srvCtx.save(["staff", "coaches"]);
   try {
     __srvCtx.tg(`\u274C \u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u043B \u0437\u0430\u043C\u0435\u043D\u0443 (${__srvCtx.esc(roleTitle)}) \u0432 <b>${__srvCtx.esc(tm.name)}</b> (${__srvCtx.esc(r.name)}). \u041F\u0440\u0435\u0436\u043D\u0438\u0439 \u0441\u043F\u0435\u0446\u0438\u0430\u043B\u0438\u0441\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubLeagueAdmin] Failed to notify coach rejection:", err?.message || err);
   }
   res.json({ ok: 1, rejected: true, request: __srvCtx.coachRequestView(r), message: "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430 \u2014 \u043F\u0440\u0435\u0436\u043D\u0438\u0439 \u0441\u043F\u0435\u0446\u0438\u0430\u043B\u0438\u0441\u0442 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F" });
 });
@@ -3088,7 +3092,8 @@ __srvCtx.app.post("/api/admin/squad-edit-request/respond", __srvCtx.admin, (req,
     __srvCtx.save(["clubNotifications", "staff", "coaches"]);
     try {
       __srvCtx.tg(`✅ Администратор одобрил запрос клуба <b>${__srvCtx.esc(tm.name)}</b> по игроку <b>${__srvCtx.esc(p.name)}</b> (${__srvCtx.esc(summaryLabel)}).`);
-    } catch {
+    } catch (err: any) {
+      console.warn("[ClubLeagueAdmin] Failed to notify squad edit approval:", err?.message || err);
     }
     return res.json({
       ok: 1,
@@ -3120,7 +3125,8 @@ __srvCtx.app.post("/api/admin/squad-edit-request/respond", __srvCtx.admin, (req,
   __srvCtx.save(["clubNotifications", "staff", "coaches"]);
   try {
     __srvCtx.tg(`❌ Администратор отклонил запрос клуба <b>${__srvCtx.esc(tm.name)}</b> по игроку <b>${__srvCtx.esc(p?.name || r.playerName)}</b> (${__srvCtx.esc(rejLabel)}). Причина: ${__srvCtx.esc(r.rejectReason)}.`);
-  } catch {
+  } catch (err: any) {
+    console.warn("[ClubLeagueAdmin] Failed to notify squad edit rejection:", err?.message || err);
   }
   res.json({ ok: 1, rejected: true, request: __srvCtx.squadEditRequestView(r), message: "Запрос отклонён — данные игрока остались без изменений" });
 });

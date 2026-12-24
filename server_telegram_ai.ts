@@ -746,7 +746,8 @@ async function tgClubPump() {
             __srvCtx.db.telegramUsers[`tg_${chatId}`] ||= { tgId: chatId };
             __srvCtx.db.telegramUsers[`tg_${chatId}`].blockedBot = true;
           }
-        } catch {
+        } catch (err: any) {
+          console.warn("[Telegram] Failed to update blockedBot flag:", err?.message || err);
         }
         await __srvCtx.sleep(110);
       }
@@ -848,7 +849,8 @@ async function tgPump() {
           try {
             const parsed = JSON.parse(errText);
             if (parsed.description) desc = parsed.description;
-          } catch {
+          } catch (err: any) {
+            console.warn("[Telegram] Non-JSON error response body:", err?.message || err);
           }
           tgLastStatus = { ok: false, status: r.status, error: desc, at: (new Date()).toISOString() };
           tgCooldownUntil = Date.now() + 6e4;
@@ -865,7 +867,8 @@ async function tgPump() {
           try {
             const parsed = JSON.parse(errText);
             if (parsed.description) desc = parsed.description;
-          } catch {
+          } catch (err: any) {
+            console.warn("[Telegram] Non-JSON error response body (send):", err?.message || err);
           }
           tgLastStatus = { ok: false, status: r.status, error: desc, at: (new Date()).toISOString() };
           console.warn(`[Telegram Warning ${r.status}]: ${desc}`);
@@ -2450,7 +2453,8 @@ function stopTelegramBotPolling() {
   }
   try {
     botPollAbortCtrl?.abort();
-  } catch {
+  } catch (err: any) {
+    console.warn("[Telegram] Failed to abort polling controller:", err?.message || err);
   }
   botPollAbortCtrl = null;
 }
@@ -2495,7 +2499,7 @@ __srvCtx.app.post("/api/admin/telegram/sync-bot-users", __srvCtx.admin, async (_
   botSyncInProgress = true;
   try {
     if (botPollAbortCtrl) {
-      try { botPollAbortCtrl.abort(); } catch {}
+      try { botPollAbortCtrl.abort(); } catch (err: any) { console.warn("[Telegram] Failed to abort poll during sync:", err?.message || err); }
       await __srvCtx.sleep(150);
     }
     const savedOffset = Number(__srvCtx.db?.settings?.tgBotUpdateOffset || 0);
@@ -2581,7 +2585,9 @@ function getOwnAppHosts(): Set<string> {
     try {
       const u = new URL(/^https?:\/\//i.test(val) ? val : `https://${val}`);
       if (u.hostname) hosts.add(u.hostname.toLowerCase());
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Telegram] Invalid site URL while collecting own hosts:", err?.message || err);
+    }
   }
   return hosts;
 }
@@ -2807,7 +2813,7 @@ async function inspectTelegramBotBindings(token: string, opts: { source: string;
     if (shouldPauseOwnPoll) {
       botSyncInProgress = true;
       if (botPollAbortCtrl) {
-        try { botPollAbortCtrl.abort(); } catch {}
+        try { botPollAbortCtrl.abort(); } catch (err: any) { console.warn("[Telegram] Failed to abort poll during setup:", err?.message || err); }
         await __srvCtx.sleep(150);
       }
     }

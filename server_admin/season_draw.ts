@@ -512,6 +512,8 @@ function ensureInitialBudgets() {
   }
   if (__srvCtx.db.budgetHistory.length === 0) {
     const rplTeams = __srvCtx.db.teams.filter((t) => t.comp === "rpl");
+    const initSeason = __srvCtx.S() || "2026/27";
+    const initStartYear = parseInt(String(initSeason).slice(0, 4), 10) || 2026;
     for (const t of rplTeams) {
       __srvCtx.db.budgetHistory.push({
         id: __srvCtx.uid(),
@@ -522,8 +524,8 @@ function ensureInitialBudgets() {
         newBudget: t.budget || 0,
         type: "initial",
         typeLabel: "\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0431\u044E\u0434\u0436\u0435\u0442 \u0441\u0435\u0437\u043E\u043D\u0430",
-        description: `\u0423\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0431\u044E\u0434\u0436\u0435\u0442 \u0441\u0435\u0437\u043E\u043D\u0430 2026/27: \u20AC${(t.budget || 0).toLocaleString("ru-RU")}`,
-        date: "2026-07-01T10:00:00.000Z",
+        description: `\u0423\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0431\u044E\u0434\u0436\u0435\u0442 \u0441\u0435\u0437\u043E\u043D\u0430 ${initSeason}: \u20AC${(t.budget || 0).toLocaleString("ru-RU")}`,
+        date: `${initStartYear}-07-01T10:00:00.000Z`,
         byAdmin: true
       });
     }
@@ -622,7 +624,7 @@ function ensureSuperCupFixture(sName: any, startDate: any) {
     return x;
   };
   const otherDates = (__srvCtx.db.fixtures || []).filter((f) => f.season === season && f.comp !== "supercup" && f.date).map((f) => f.date).sort();
-  const scDate = startDate ? satBefore(startDate) : otherDates.length ? satBefore(otherDates[0]) : season === "2026/27" ? "2026-07-11" : `${startYear}-07-11`;
+  const scDate = startDate ? satBefore(startDate) : otherDates.length ? satBefore(otherDates[0]) : `${startYear}-07-11`;
   const venue = getSuperCupVenue(season);
   const existing = __srvCtx.db.fixtures.find((f) => f.comp === "supercup" && f.season === season);
   if (existing) {
@@ -1816,13 +1818,26 @@ __srvCtx.app.post("/api/admin/draw/apply-cup-rpl", __srvCtx.admin, async (req, r
   }
   __srvCtx.db.cupState2026.rplGroups = rplGroups;
   __srvCtx.db.fixtures = __srvCtx.db.fixtures.filter((f) => !(f.comp === "cup" && f.cupPath === "rpl_group" && f.status !== "done"));
-  const rplDates = __srvCtx.db.cupState2026.rplWeeks || [
-    { tue: "2026-07-28", wed: "2026-07-29", thu: "2026-07-30" },
-    { tue: "2026-08-11", wed: "2026-08-12", thu: "2026-08-13" },
-    { tue: "2026-08-25", wed: "2026-08-26", thu: "2026-08-27" },
-    { tue: "2026-09-22", wed: "2026-09-23", thu: "2026-09-24" },
-    { tue: "2026-10-20", wed: "2026-10-21", thu: "2026-10-22" },
-    { tue: "2026-11-03", wed: "2026-11-04", thu: "2026-11-05" }
+  const cupStartYear = parseInt(String(season || "").slice(0, 4), 10) || 2026;
+  const savedRplWeeks = __srvCtx.db.cupState2026.rplWeeks;
+  const hasMatchingRplWeeks = Array.isArray(savedRplWeeks)
+    && savedRplWeeks.length >= 6
+    && String(savedRplWeeks[0]?.tue || "").startsWith(`${cupStartYear}-`);
+  const buildCupWeek = (year: number, mmDd: string) => {
+    const base = new Date(`${year}-${mmDd}T12:00:00Z`);
+    const dow = base.getUTCDay();
+    const diff = dow === 0 ? 2 : dow === 1 ? 1 : dow === 2 ? 0 : dow <= 4 ? 2 - dow : 9 - dow;
+    const tueMs = base.getTime() + diff * 86400000;
+    const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    return { tue: fmt(tueMs), wed: fmt(tueMs + 86400000), thu: fmt(tueMs + 2 * 86400000) };
+  };
+  const rplDates = hasMatchingRplWeeks ? savedRplWeeks : [
+    buildCupWeek(cupStartYear, "07-28"),
+    buildCupWeek(cupStartYear, "08-11"),
+    buildCupWeek(cupStartYear, "08-25"),
+    buildCupWeek(cupStartYear, "09-22"),
+    buildCupWeek(cupStartYear, "10-20"),
+    buildCupWeek(cupStartYear, "11-03")
   ];
   const groupRoundPairs: Record<string, number[][][]> = {
     A: [[[0, 1], [2, 3]], [[0, 2], [3, 1]], [[3, 0], [1, 2]], [[1, 0], [3, 2]], [[2, 0], [1, 3]], [[0, 3], [2, 1]]],
@@ -1891,7 +1906,16 @@ __srvCtx.app.post("/api/admin/draw/apply-cup-regions", __srvCtx.admin, async (re
   const season = __srvCtx.S();
   if (!__srvCtx.db.cupState2026) __srvCtx.advanceCup();
   __srvCtx.db.fixtures = __srvCtx.db.fixtures.filter((f) => !(f.comp === "cup" && f.cupPath === "regions_qual" && f.qualRound === 1 && f.status !== "done"));
-  const regDates = __srvCtx.db.cupState2026.regWeeks?.[0] || { tue: "2026-07-21", wed: "2026-07-22", thu: "2026-07-23" };
+  const cupStartYear = parseInt(String(season || "").slice(0, 4), 10) || 2026;
+  const savedRegWeek = __srvCtx.db.cupState2026.regWeeks?.[0];
+  const regBase = new Date(`${cupStartYear}-07-21T12:00:00Z`);
+  const regDow = regBase.getUTCDay();
+  const regDiff = regDow === 0 ? 2 : regDow === 1 ? 1 : regDow === 2 ? 0 : regDow <= 4 ? 2 - regDow : 9 - regDow;
+  const regTueMs = regBase.getTime() + regDiff * 86400000;
+  const fmtReg = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const regDates = savedRegWeek && String(savedRegWeek.tue || "").startsWith(`${cupStartYear}-`)
+    ? savedRegWeek
+    : { tue: fmtReg(regTueMs), wed: fmtReg(regTueMs + 86400000), thu: fmtReg(regTueMs + 2 * 86400000) };
   const newFixtures: any[] = [];
   pairs.forEach(([homeId, awayId], idx) => {
     const slot = idx % 3;

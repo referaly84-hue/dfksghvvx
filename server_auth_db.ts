@@ -199,7 +199,8 @@ function readDbUrlFromSecrets() {
       const sec = JSON.parse(raw);
       const url = extractDbUrlFromSecObj(sec);
       if (url) return url;
-    } catch {
+    } catch (err: any) {
+      console.warn("[DB] Failed to parse candidate secrets file for DB URL:", err?.message || err);
     }
   }
   if (process.env.SECRETS_JSON) {
@@ -207,7 +208,8 @@ function readDbUrlFromSecrets() {
       const sec = JSON.parse(String(process.env.SECRETS_JSON).replace(/^\uFEFF/, ""));
       const url = extractDbUrlFromSecObj(sec);
       if (url) return url;
-    } catch {
+    } catch (err: any) {
+      console.warn("[DB] Failed to parse SECRETS_JSON for DB URL:", err?.name || "parse_error");
     }
   }
   return "";
@@ -223,7 +225,8 @@ function sanitizePgError(err: any, rawUrl?: string): string {
         if (decoded) msg = msg.split(decoded).join("***");
         msg = msg.split(u.password).join("***");
       }
-    } catch {
+    } catch (err: any) {
+      console.warn("[DB] URL password redaction fallback triggered:", err?.name || "parse_error");
     }
   }
   msg = msg.replace(/(postgres(?:ql)?:\/\/[^:\s]+:)([^@\s]+)(@)/gi, "$1***$3");
@@ -243,7 +246,8 @@ function connConfig() {
     u.searchParams.delete("sslmode");
     u.searchParams.delete("uselibpqcompat");
     cs = u.toString();
-  } catch {
+  } catch (err: any) {
+    console.warn("[DB] Connection string param cleanup skipped:", err?.name || "parse_error");
   }
   if (process.env.PGSSL === "1") ssl = { rejectUnauthorized: false };
   if (process.env.PGSSL === "0") ssl = false;
@@ -299,7 +303,8 @@ async function createSchema() {
     if (gotLock) {
       try {
         await c.query("SELECT pg_advisory_unlock(7788001)");
-      } catch {
+      } catch (err: any) {
+        console.warn("[DB] Advisory unlock (7788001) failed:", err?.message || err);
       }
     }
     c.release();
@@ -323,13 +328,19 @@ async function releaseSingleInstanceLock() {
       `DELETE FROM meta WHERE key = 'active_instance' AND value->>'instanceId' = $1`,
       [INSTANCE_ID]
     ).catch(() => {});
-  } catch {}
+  } catch (err: any) {
+    console.warn("[DB] Failed to clear instance lock record:", err?.message || err);
+  }
   try {
     await c.query("SELECT pg_advisory_unlock($1)", [SINGLE_INSTANCE_LOCK_KEY]);
-  } catch {}
+  } catch (err: any) {
+    console.warn("[DB] Single-instance advisory unlock failed:", err?.message || err);
+  }
   try {
     c.release();
-  } catch {}
+  } catch (err: any) {
+    console.warn("[DB] PG client release failed:", err?.message || err);
+  }
 }
 
 function scheduleInstanceLockReacquire() {
@@ -387,12 +398,14 @@ async function pgAcquireSingleInstanceLock(waitMs = 12000) {
         if (ov && typeof ov === "object") {
           lastOwner = `${ov.instanceId || "unknown"} (pid ${ov.pid || "?"}, с ${ov.startedAt || "?"})`;
         }
-      } catch {}
+      } catch (err: any) {
+        console.warn("[DB] Failed to read previous lock owner metadata:", err?.message || err);
+      }
       c.release();
       c = null;
     } catch (e) {
       if (c) {
-        try { c.release(true); } catch {}
+        try { c.release(true); } catch (err: any) { console.warn("[DB] PG client destroy release failed:", err?.message || err); }
       }
       throw e;
     }
@@ -415,13 +428,13 @@ async function pgClose() {
     __srvCtx.stateTimer = null;
   }
   if (__srvCtx.stateRunning) {
-    try { await __srvCtx.stateRunning; } catch {}
+    try { await __srvCtx.stateRunning; } catch (err: any) { console.warn("[DB] stateRunning barrier failed:", err?.message || err); }
   }
   if (fullScanBarrier) {
-    try { await fullScanBarrier; } catch {}
+    try { await fullScanBarrier; } catch (err: any) { console.warn("[DB] fullScanBarrier failed:", err?.message || err); }
   }
   if (tableWriteChains.size) {
-    try { await Promise.allSettled(Array.from(tableWriteChains.values())); } catch {}
+    try { await Promise.allSettled(Array.from(tableWriteChains.values())); } catch (err: any) { console.warn("[DB] tableWriteChains drain failed:", err?.message || err); }
   }
   tableWriteChains.clear();
   fullScanBarrier = null;
@@ -436,7 +449,7 @@ async function pgClose() {
   __srvCtx.syncedCodes.clubs.clear();
   await releaseSingleInstanceLock();
   if (pool) {
-    try { await pool.end(); } catch {}
+    try { await pool.end(); } catch (err: any) { console.warn("[DB] PG pool.end() failed:", err?.message || err); }
     pool = null;
   }
   pgActive = false;
@@ -462,7 +475,7 @@ async function pgInit() {
     return true;
   } catch (e) {
     await releaseSingleInstanceLock();
-    try { await pool.end(); } catch {}
+    try { await pool.end(); } catch (err: any) { console.warn("[DB] PG pool.end() failed on init error:", err?.message || err); }
     pool = null;
     pgActive = false;
     throw e;
@@ -1430,7 +1443,9 @@ function resolveWritableSecretsFilePath() {
         if (raw) JSON.parse(raw);
         return f;
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Secrets] Failed to inspect candidate secrets file:", err?.message || err);
+    }
   }
   return __srvCtx.path3.resolve("secrets.json");
 }
@@ -1538,7 +1553,9 @@ function saveSecretsFile(updates: any) {
       lastSecretsStamp = `${st.mtimeMs}:${st.size}`;
       lastSecretsParseError = "";
       __srvCtx._secCache = { path: target, stamp: lastSecretsStamp, data: merged };
-    } catch {}
+    } catch (err: any) {
+      console.warn("[Secrets] Failed to refresh secrets cache stamp:", err?.message || err);
+    }
     return true;
   } catch (e: any) {
     console.error("[Secrets] Ошибка записи в secrets.json:", e.message);
@@ -2734,7 +2751,7 @@ __srvCtx.app.post("/api/admin/database/wipe", __srvCtx.admin, async (req: any, r
     __srvCtx.saveT = null;
   }
   for (const tid of Object.keys(__srvCtx.timers || {})) {
-    try { clearTimeout(__srvCtx.timers[tid]); } catch {}
+    try { clearTimeout(__srvCtx.timers[tid]); } catch (err: any) { console.warn("[DB] Failed to clear timer:", err?.message || err); }
     delete __srvCtx.timers[tid];
   }
   if (typeof __srvCtx.mcache !== "undefined" && __srvCtx.mcache) __srvCtx.mcache.clear();
@@ -2743,12 +2760,14 @@ __srvCtx.app.post("/api/admin/database/wipe", __srvCtx.admin, async (req: any, r
   try {
     for (const f of __srvCtx.fs3.readdirSync(__srvCtx.MDIR)) {
       if (f.endsWith(".json")) {
-        try { __srvCtx.fs3.unlinkSync(__srvCtx.path3.join(__srvCtx.MDIR, f)); } catch {}
+        try { __srvCtx.fs3.unlinkSync(__srvCtx.path3.join(__srvCtx.MDIR, f)); } catch (err: any) { console.warn("[DB] Failed to unlink match file:", err?.message || err); }
       }
     }
-  } catch {}
-  try { if (__srvCtx.fs3.existsSync(__srvCtx.DB_FILE)) __srvCtx.fs3.unlinkSync(__srvCtx.DB_FILE); } catch {}
-  try { if (__srvCtx.fs3.existsSync(__srvCtx.DB_FILE + ".tmp")) __srvCtx.fs3.unlinkSync(__srvCtx.DB_FILE + ".tmp"); } catch {}
+  } catch (err: any) {
+    console.warn("[DB] Failed to clean matches dir:", err?.message || err);
+  }
+  try { if (__srvCtx.fs3.existsSync(__srvCtx.DB_FILE)) __srvCtx.fs3.unlinkSync(__srvCtx.DB_FILE); } catch (err: any) { console.warn("[DB] Failed to unlink DB_FILE:", err?.message || err); }
+  try { if (__srvCtx.fs3.existsSync(__srvCtx.DB_FILE + ".tmp")) __srvCtx.fs3.unlinkSync(__srvCtx.DB_FILE + ".tmp"); } catch (err: any) { console.warn("[DB] Failed to unlink DB_FILE.tmp:", err?.message || err); }
   __srvCtx.db = emptyDb();
   if (typeof __srvCtx.invalidateAgg === "function") __srvCtx.invalidateAgg();
   res.json({ ok: 1, wiped: true });
@@ -2844,7 +2863,8 @@ async function initOrReloadDatabaseStorage(opts: { isBoot?: boolean; preserveTok
         try {
           const j = JSON.parse(__srvCtx.fs3.readFileSync(__srvCtx.CODES_FILE, "utf8"));
           __srvCtx.pgCodes = { admin: j.admin, clubs: j.clubs && typeof j.clubs === "object" ? j.clubs : {} };
-        } catch {
+        } catch (err: any) {
+          console.warn("[DB] Failed to load club codes file:", err?.message || err);
         }
       }
       console.log(`PostgreSQL: \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E (\u043C\u0430\u0442\u0447\u0435\u0439 \u0432 \u043F\u0430\u043C\u044F\u0442\u0438: ${__srvCtx.mcache.size}, \u043A\u043B\u0443\u0431\u043E\u0432 \u0441 \u043A\u043E\u0434\u0430\u043C\u0438: ${Object.keys(__srvCtx.pgCodes.clubs).length}, \u0441\u0435\u0441\u0441\u0438\u0439: ${Object.keys(pgSessions).length})`);
