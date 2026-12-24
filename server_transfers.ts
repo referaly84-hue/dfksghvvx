@@ -1496,7 +1496,18 @@ function rejectCompetingPendingDealsForTransfer(t: any, buyerName: any) {
 function executeTransferIfBothApproved(t: any) {
   if (t.status === "approved") return true;
   const needClub2 = !!t.isRplToRpl;
-  const clubOk = !needClub2 || t.clubApproval === "approved";
+  const expectedSeller = t.from && t.from !== "free_agent" ? t.from : null;
+  const sellerResponded = t.clubRespondedBy || null;
+  const clubOk = !needClub2 || (
+    t.clubApproval === "approved" && (
+      t.clubApprovalForcedByAdmin === true || (
+        Boolean(expectedSeller)
+        && (!sellerResponded || sellerResponded === expectedSeller)
+        && (!t.initiator || (sellerResponded !== t.initiator && expectedSeller !== t.initiator))
+        && (!t.clubApprovedBy || t.clubApprovedBy === expectedSeller)
+      )
+    )
+  );
   const adminOk = t.adminApproval === "approved";
   if (clubOk && adminOk) {
     const buyer = __srvCtx.team(t.to);
@@ -2927,11 +2938,22 @@ __srvCtx.app.post("/api/club/transfer/respond", __srvCtx.needClub, (req: any, re
   }
   const t = __srvCtx.db.transfers.find((x: any) => x.id === transferId);
   if (!t || t.status !== "pending") return __srvCtx.fail(res, "\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0442\u0440\u0430\u043D\u0441\u0444\u0435\u0440 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430 \u0438\u043B\u0438 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430");
-  if (t.from !== req.tid && t.to !== req.tid) {
-    return __srvCtx.fail(res, "\u042D\u0442\u043E\u0442 \u0442\u0440\u0430\u043D\u0441\u0444\u0435\u0440 \u043D\u0435 \u043E\u0442\u043D\u043E\u0441\u0438\u0442\u0441\u044F \u043A \u0432\u0430\u0448\u0435\u043C\u0443 \u043A\u043B\u0443\u0431\u0443");
+  if (!t.from || t.from === "free_agent" || t.type === "free_agent") {
+    return __srvCtx.fail(res, "Для этого типа перехода ответ клуба-продавца не требуется", 403);
+  }
+  if (t.from !== req.tid) {
+    return __srvCtx.fail(res, "Подтверждать или отклонять трансфер может только клуб-продавец", 403);
+  }
+  if (t.initiator && t.initiator === req.tid) {
+    return __srvCtx.fail(res, "Инициатор сделки не может самостоятельно её одобрять или отклонять", 403);
+  }
+  if (t.clubApprovedBy && t.clubApprovedBy !== req.tid) {
+    return __srvCtx.fail(res, "Подтверждать трансфер может только клуб-владелец игрока", 403);
   }
   if (action === "approve") {
     t.clubApproval = "approved";
+    t.clubRespondedBy = req.tid;
+    t.clubApprovedBy = req.tid;
     t.clubRespondedAt = ( new Date()).toISOString();
     if (comment) t.clubComment = String(comment).slice(0, 200);
     const executed = executeTransferIfBothApproved(t);
@@ -2950,6 +2972,8 @@ __srvCtx.app.post("/api/club/transfer/respond", __srvCtx.needClub, (req: any, re
     });
   } else {
     t.clubApproval = "rejected";
+    t.clubRespondedBy = req.tid;
+    t.clubRespondedAt = ( new Date()).toISOString();
     t.status = "rejected";
     t.rejectReason = `\u041E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0435\u043C \u043A\u043B\u0443\u0431\u0430 \xAB${__srvCtx.tn(req.tid)}\xBB`;
     if (t.from === req.tid && t.pid) {
@@ -4615,6 +4639,7 @@ __srvCtx.app.post("/api/admin/transfer", __srvCtx.admin, (req: any, res: any) =>
     t.adminApproval = "approved";
     if (req.body.force || !t.isRplToRpl) {
       t.clubApproval = "approved";
+      if (req.body.force) t.clubApprovalForcedByAdmin = true;
     }
     const executed = executeTransferIfBothApproved(t);
     __srvCtx.save("transfers");
@@ -4686,6 +4711,7 @@ __srvCtx.app.post("/api/admin/transfer/respond", __srvCtx.admin, (req: any, res:
     t.adminApproval = "approved";
     if (force || !t.isRplToRpl) {
       t.clubApproval = "approved";
+      if (force) t.clubApprovalForcedByAdmin = true;
     }
     const executed = executeTransferIfBothApproved(t);
     const isScheduled = t.status === "scheduled";
@@ -4782,6 +4808,7 @@ __srvCtx.app.post("/api/admin/transfer/direct", __srvCtx.admin, (req: any, res: 
     isRplToRpl,
     adminApproval: "approved",
     clubApproval: isRplToRpl && !force ? "pending" : "approved",
+    ...(force ? { clubApprovalForcedByAdmin: true } : {}),
     clubApprovedBy: fromTeamId,
     date: ( new Date()).toISOString().slice(0, 10),
     gameDate: gameNow,
