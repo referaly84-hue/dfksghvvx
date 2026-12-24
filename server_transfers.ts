@@ -2921,7 +2921,10 @@ function enrichClubWatchlist(teamId: string) {
   });
 }
 __srvCtx.app.post("/api/club/transfer/respond", __srvCtx.needClub, (req: any, res: any) => {
-  const { transferId, action, comment } = req.body;
+  const { transferId, action, comment } = req.body || {};
+  if (action !== "approve" && action !== "reject") {
+    return __srvCtx.fail(res, "Некорректное действие (ожидается approve или reject)", 400);
+  }
   const t = __srvCtx.db.transfers.find((x: any) => x.id === transferId);
   if (!t || t.status !== "pending") return __srvCtx.fail(res, "\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0442\u0440\u0430\u043D\u0441\u0444\u0435\u0440 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430 \u0438\u043B\u0438 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430");
   if (t.from !== req.tid && t.to !== req.tid) {
@@ -4626,9 +4629,12 @@ __srvCtx.app.post("/api/admin/transfer", __srvCtx.admin, (req: any, res: any) =>
   }
 });
 __srvCtx.app.post("/api/admin/transfer/respond", __srvCtx.admin, (req: any, res: any) => {
-  const { transferId, action, force } = req.body;
+  const { transferId, action, force } = req.body || {};
+  if (action !== "approve" && action !== "reject") {
+    return __srvCtx.fail(res, "Некорректное действие (ожидается approve или reject)", 400);
+  }
   const t = __srvCtx.db.transfers.find((x: any) => x.id === transferId);
-  const allowRejectScheduled = action !== "approve" && t?.status === "scheduled";
+  const allowRejectScheduled = action === "reject" && t?.status === "scheduled";
   if (!t || (t.status !== "pending" && !allowRejectScheduled)) return __srvCtx.fail(res, "Заявка не найдена или уже закрыта");
   if (t.foreignOfferId) {
     const linkedOffer = (__srvCtx.db.foreignOffers || []).find((o: any) => o.id === t.foreignOfferId);
@@ -5147,9 +5153,12 @@ ${competingNote}
   });
 });
 __srvCtx.app.post("/api/admin/transfer-requests/resolve", __srvCtx.admin, (req: any, res: any) => {
-  const { requestId, action } = req.body;
+  const { requestId, action } = req.body || {};
+  if (action !== "approve" && action !== "reject") {
+    return __srvCtx.fail(res, "Некорректное действие (ожидается approve или reject)", 400);
+  }
   const r = (__srvCtx.db.transferRequests || []).find((x: any) => x.id === requestId);
-  const allowRejectScheduled = action !== "approve" && r?.status === "scheduled";
+  const allowRejectScheduled = action === "reject" && r?.status === "scheduled";
   if (!r || (r.status !== "pending" && !allowRejectScheduled)) {
     return __srvCtx.fail(res, "\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430 \u0438\u043B\u0438 \u0443\u0436\u0435 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u0430\u043D\u0430");
   }

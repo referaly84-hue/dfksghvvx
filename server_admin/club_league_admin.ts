@@ -2944,7 +2944,10 @@ __srvCtx.app.get("/api/admin/coach-requests", __srvCtx.admin, (req, res) => {
   });
 });
 __srvCtx.app.post("/api/admin/coach-request/respond", __srvCtx.admin, (req, res) => {
-  const { requestId, action, reason } = req.body;
+  const { requestId, action, reason } = req.body || {};
+  if (action !== "approve" && action !== "reject") {
+    return __srvCtx.fail(res, "Некорректное действие (ожидается approve или reject)", 400);
+  }
   const r = (__srvCtx.db.coachRequests || []).find((x) => x.id === requestId);
   if (!r || r.status !== "pending") return __srvCtx.fail(res, "\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430 \u0438\u043B\u0438 \u0443\u0436\u0435 \u0440\u0430\u0441\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u0430");
   const tm = __srvCtx.team(r.clubId);
@@ -3035,6 +3038,9 @@ __srvCtx.app.get("/api/admin/squad-edit-requests", __srvCtx.admin, (req, res) =>
 });
 __srvCtx.app.post("/api/admin/squad-edit-request/respond", __srvCtx.admin, (req, res) => {
   const { requestId, action, reason, force } = req.body || {};
+  if (action !== "approve" && action !== "reject") {
+    return __srvCtx.fail(res, "Некорректное действие (ожидается approve или reject)", 400);
+  }
   const r = (__srvCtx.db.squadEditRequests || []).find((x) => x && x.id === requestId);
   if (!r || r.status !== "pending") return __srvCtx.fail(res, "Запрос не найден или уже рассмотрен");
   const tm = __srvCtx.team(r.clubId);
