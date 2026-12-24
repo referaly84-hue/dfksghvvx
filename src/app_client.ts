@@ -482,23 +482,17 @@ async function api(p: any, body?: any) {
     invalidateApiCaches(p);
   }
 
-  const headers = {
+  const headers: Record<string, string> = {
     'content-type': 'application/json',
     ...(window.__RPL_EXT__?.getClientHeaders ? window.__RPL_EXT__.getClientHeaders() : {})
   };
-  if (!headers['X-Client-Id']) {
-    try {
-      const wa = window.Telegram?.WebApp;
-      const tgInitData = typeof wa?.initData === 'string' ? wa.initData.trim() : '';
-      const verifiedTgId = window.__TG_USER__?.verified ? window.__TG_USER__?.tgId : '';
-      let cid = verifiedTgId ? ('tg_' + verifiedTgId) : (localStorage.getItem('rpl_client_uid') || '');
-      if (!cid) { cid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('rpl_client_uid', cid); }
-      headers['X-Client-Id'] = cid;
-      if (tgInitData && tgInitData.includes('hash=') && tgInitData.length <= 8000 && /^[\x20-\x7E]+$/.test(tgInitData)) {
-        headers['X-Tg-Init-Data'] = tgInitData;
-      }
-    } catch {}
-  }
+  try {
+    const wa = window.Telegram?.WebApp;
+    const tgInitData = typeof wa?.initData === 'string' ? wa.initData.trim() : '';
+    if (tgInitData && tgInitData.includes('hash=') && tgInitData.length <= 8000 && /^[\x20-\x7E]+$/.test(tgInitData)) {
+      headers['X-Tg-Init-Data'] = tgInitData;
+    }
+  } catch {}
   if (isLogout || !isLogin) {
     if (S.tok) headers['x-token'] = S.tok;
   }

@@ -51,13 +51,14 @@ function getAppVersion(): string {
 
 function getClientMeta() {
   try {
-    const tgU = window.Telegram?.WebApp?.initDataUnsafe?.user || (window as any).__TG_USER__;
-    const tgId = tgU?.id || tgU?.tgId || "";
-    const cid = tgId ? `tg_${tgId}` : (localStorage.getItem("rpl_client_uid") || "");
-    const tUser = tgU?.username || "";
-    return { cid, tgId: String(tgId || ""), tUser: String(tUser || "") };
+    const rawCid = localStorage.getItem("rpl_client_uid") || "";
+    const cid = rawCid.startsWith("tg_") ? "" : rawCid;
+    const tgInitData = typeof window.Telegram?.WebApp?.initData === "string"
+      ? window.Telegram.WebApp.initData.trim()
+      : "";
+    return { cid, tgInitData };
   } catch {
-    return { cid: "", tgId: "", tUser: "" };
+    return { cid: "", tgInitData: "" };
   }
 }
 
@@ -103,20 +104,19 @@ function reportError(payload: ClientErrorPayload) {
       stack: payload.stack ? sanitizeClientText(payload.stack, 360) : undefined,
       version: getAppVersion(),
       online: typeof navigator !== "undefined" ? navigator.onLine !== false : true,
-      ...(meta.tgId ? { tgId: meta.tgId } : {}),
       ...(meta.cid ? { clientId: meta.cid } : {}),
     };
 
     const json = JSON.stringify(bodyObj);
-    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function" && !meta.tgId) {
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function" && !meta.tgInitData) {
       const ok = navigator.sendBeacon("/api/client-error", new Blob([json], { type: "text/plain;charset=UTF-8" }));
       if (ok) return;
     }
 
     const headers: Record<string, string> = { "content-type": "application/json" };
-    if (meta.cid) headers["X-Client-Id"] = meta.cid;
-    if (meta.tgId) headers["X-Tg-Id"] = meta.tgId;
-    if (meta.tUser) headers["X-Tg-Username"] = encodeURIComponent(meta.tUser);
+    if (meta.tgInitData && meta.tgInitData.includes("hash=") && meta.tgInitData.length <= 8000 && /^[\x20-\x7E]+$/.test(meta.tgInitData)) {
+      headers["X-Tg-Init-Data"] = meta.tgInitData;
+    }
     try {
       const tok = localStorage.getItem("tok");
       if (tok) headers["x-token"] = tok;

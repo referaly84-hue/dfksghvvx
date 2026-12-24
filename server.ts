@@ -687,13 +687,72 @@ app.use("/api/client-error", express.text({ type: "text/*", limit: "64kb" }));
 
 app.set("etag", false);
 
+const GUEST_COOKIE_NAME = "vrpl_gid";
+const GUEST_ID_RE = /^u_[a-f0-9]{24}$/;
+const EPHEMERAL_GUEST_SECRET = crypto3.randomBytes(32).toString("hex");
+
+function getGuestCookieSecret(): string {
+  const base = String(
+    process.env.GUEST_COOKIE_SECRET ||
+    process.env.SESSION_SECRET ||
+    __srvCtx?.tgToken?.() ||
+    ""
+  ).trim();
+  if (base) {
+    return crypto3.createHmac("sha256", base).update("vrpl_gid_v1").digest("hex");
+  }
+  return EPHEMERAL_GUEST_SECRET;
+}
+
+function signGuestId(guestId: string): string {
+  return crypto3.createHmac("sha256", getGuestCookieSecret()).update(guestId).digest("base64url");
+}
+
+function readCookieValue(cookieHeader: string | undefined, name: string): string {
+  if (!cookieHeader || typeof cookieHeader !== "string") return "";
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) return part.slice(idx + 1).trim();
+  }
+  return "";
+}
+
+function verifySignedGuestCookie(raw: string): string {
+  if (!raw || raw.length > 160) return "";
+  const dot = raw.indexOf(".");
+  if (dot <= 0) return "";
+  const guestId = raw.slice(0, dot);
+  const sig = raw.slice(dot + 1);
+  if (!GUEST_ID_RE.test(guestId) || !sig || !/^[A-Za-z0-9_-]{32,64}$/.test(sig)) return "";
+  const expected = signGuestId(guestId);
+  const a = Buffer.from(sig, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return "";
+  return crypto3.timingSafeEqual(a, b) ? guestId : "";
+}
+
+function ensureGuestCookie(req: any, res: any): string {
+  const existing = verifySignedGuestCookie(readCookieValue(req.headers?.cookie, GUEST_COOKIE_NAME));
+  if (existing) return existing;
+  const fresh = `u_${crypto3.randomBytes(12).toString("hex")}`;
+  const signed = `${fresh}.${signGuestId(fresh)}`;
+  const fwdProto = String(req.headers?.["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+  const isHttps = Boolean(req.secure || fwdProto === "https");
+  const sameSite = isHttps ? "None; Secure" : "Lax";
+  res.append("Set-Cookie", `${GUEST_COOKIE_NAME}=${signed}; Path=/; HttpOnly; Max-Age=31536000; SameSite=${sameSite}`);
+  return fresh;
+}
+
 app.use("/api", (req: any, res, next) => {
   if (!req.path.startsWith("/live/")) {
     res.set({
       "Cache-Control": "no-store, no-cache, must-revalidate, private, max-age=0",
       Pragma: "no-cache",
       Expires: "0",
-      Vary: "x-token, x-code, x-tg-init-data"
+      Vary: "x-token, x-code, x-tg-init-data, cookie"
     });
   }
   const hasSignedTg = Boolean(
@@ -708,6 +767,14 @@ app.use("/api", (req: any, res, next) => {
       req.headers,
       __srvCtx?.tgToken?.()
     );
+  }
+  if (!req.path.startsWith("/live/") && req.path !== "/client-error") {
+    const existingGuest = verifySignedGuestCookie(readCookieValue(req.headers?.cookie, GUEST_COOKIE_NAME));
+    if (existingGuest) {
+      req.__guestId = existingGuest;
+    } else if (!req.__verifiedTgAuth?.verified) {
+      req.__guestId = ensureGuestCookie(req, res);
+    }
   }
   next();
 });

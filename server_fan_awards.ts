@@ -179,25 +179,29 @@ function resolveVoterMeta(ctx: FanAwardsContext, req: any): {
   role: string;
 } {
   const actor = ctx.resolveActor(req);
-  const rawTgId = String(req.body?.tgUser?.id || req.query?.tgId || "").replace(/[^0-9]/g, "");
-  const rawTgName = [req.body?.tgUser?.first_name, req.body?.tgUser?.last_name]
-    .filter(Boolean)
-    .join(" ")
-    .trim() || String(req.body?.tgUser?.username ? `@${req.body.tgUser.username}` : "").trim();
+  const verifiedTg = req?.__verifiedTgAuth?.verified && req.__verifiedTgAuth.tgId
+    ? req.__verifiedTgAuth
+    : null;
+  const verifiedTgId = verifiedTg
+    ? String(verifiedTg.tgId).replace(/[^0-9]/g, "").slice(0, 32)
+    : "";
+  const verifiedTgName = verifiedTg
+    ? String(verifiedTg.displayName || (verifiedTg.username ? `@${verifiedTg.username}` : "")).trim()
+    : "";
 
-  let voterName = rawTgName;
+  let voterName = verifiedTgName;
   if (!voterName && actor.teamId) {
     voterName = ctx.tn(actor.teamId) || "Клуб";
   }
   if (!voterName) {
     voterName = actor.type === "admin" ? "Администратор" : "Болельщик";
   }
-  const voterKey = actor.teamId ? `club:${actor.teamId}` : rawTgId ? `tg:${rawTgId}` : actor.actorKey;
+  const voterKey = actor.teamId ? `club:${actor.teamId}` : verifiedTgId ? `tg:${verifiedTgId}` : actor.actorKey;
   return {
     actorKey: actor.actorKey,
     voterKey,
     voterName: voterName.slice(0, 80),
-    tgId: rawTgId,
+    tgId: verifiedTgId,
     role: req.me?.role || "guest",
   };
 }

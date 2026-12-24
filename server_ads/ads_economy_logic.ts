@@ -1460,9 +1460,18 @@ export function ensureAdsgramBlocksSyncedToCode(db: any, force = false): boolean
   return true;
 }
 
-function cleanClientId(raw: any): string {
-  const s = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
-  return s || 'anon';
+const SIGNED_GUEST_ID_RE = /^u_[a-f0-9]{16,32}$/;
+
+function resolveTrustedGuestId(req: any): string {
+  const fromCookie = String(req?.__guestId || '').trim();
+  if (SIGNED_GUEST_ID_RE.test(fromCookie)) return fromCookie;
+  if (req && typeof req === 'object') {
+    if (!SIGNED_GUEST_ID_RE.test(String(req.__ephemeralGuestId || ''))) {
+      req.__ephemeralGuestId = `u_${crypto.randomBytes(12).toString('hex')}`;
+    }
+    return req.__ephemeralGuestId;
+  }
+  return `u_${crypto.randomBytes(12).toString('hex')}`;
 }
 
 export function resolveActor(req: any): {
@@ -1474,17 +1483,22 @@ export function resolveActor(req: any): {
   const verifiedTgId = req?.__verifiedTgAuth?.verified && req.__verifiedTgAuth.tgId
     ? String(req.__verifiedTgAuth.tgId).replace(/[^0-9]/g, '').slice(0, 32)
     : '';
-  const rawCid = cleanClientId(req.headers?.['x-client-id'] || req.body?.clientId || req.query?.clientId);
-  const safeRawCid = rawCid.startsWith('tg_') ? 'anon' : rawCid;
-  const cid = verifiedTgId ? `tg_${verifiedTgId}` : safeRawCid;
-  if (req.me?.role === 'club' && req.me.teamId) {
+  const hasSignedGuest = SIGNED_GUEST_ID_RE.test(String(req?.__guestId || '').trim());
+  const cid = verifiedTgId
+    ? `tg_${verifiedTgId}`
+    : hasSignedGuest
+      ? String(req.__guestId).trim()
+      : (req?.me?.role === 'admin' || req?.me?.role === 'club')
+        ? 'server'
+        : resolveTrustedGuestId(req);
+  if (req?.me?.role === 'club' && req.me.teamId) {
     const qTid = String(req.tid || req.body?.teamId || req.query?.teamId || '').trim();
     if (qTid && qTid !== req.me.teamId && typeof req.canManageTeam === 'function' && req.canManageTeam(qTid)) {
       return { actorKey: `club:${qTid}`, type: 'club', teamId: qTid, clientId: cid };
     }
     return { actorKey: `club:${req.me.teamId}`, type: 'club', teamId: req.me.teamId, clientId: cid };
   }
-  if (req.me?.role === 'admin') {
+  if (req?.me?.role === 'admin') {
     const qTid = String(req.body?.teamId || req.query?.teamId || '').trim();
     if (qTid) {
       return { actorKey: `club:${qTid}`, type: 'club', teamId: qTid, clientId: cid };

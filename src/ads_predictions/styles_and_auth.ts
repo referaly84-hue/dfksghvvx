@@ -1219,19 +1219,8 @@ ensureExtStyles();
 
 export function getClientUid(): string {
   try {
-    const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
-    if (tgUser?.id) {
-      const id = `tg_${tgUser.id}`;
-      localStorage.setItem('rpl_client_uid', id);
-      return id;
-    }
-    if (window.__TG_USER__?.tgId) {
-      const id = `tg_${window.__TG_USER__.tgId}`;
-      localStorage.setItem('rpl_client_uid', id);
-      return id;
-    }
     let uid = localStorage.getItem('rpl_client_uid') || '';
-    if (!uid) {
+    if (!uid || uid.startsWith('tg_')) {
       uid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
       localStorage.setItem('rpl_client_uid', uid);
     }
@@ -1270,30 +1259,28 @@ export function getTgUserMeta(): { id: string; name: string; username: string; p
 }
 
 export function getClientHeaders(): Record<string, string> {
-  const meta = getTgUserMeta();
-  const h: Record<string, string> = { 'X-Client-Id': getClientUid() };
-  if (meta.id) h['X-Tg-Id'] = meta.id;
-  if (meta.name) h['X-Tg-Name'] = encodeURIComponent(meta.name);
-  if (meta.username) h['X-Tg-Username'] = encodeURIComponent(meta.username);
-  if (meta.photo) h['X-Tg-Photo'] = meta.photo;
+  const h: Record<string, string> = {};
+  try {
+    const tgInitData = typeof window.Telegram?.WebApp?.initData === 'string'
+      ? window.Telegram.WebApp.initData.trim()
+      : '';
+    if (tgInitData && tgInitData.includes('hash=') && tgInitData.length <= 8000 && /^[\x20-\x7E]+$/.test(tgInitData)) {
+      h['X-Tg-Init-Data'] = tgInitData;
+    }
+  } catch {}
   return h;
 }
 
 export async function syncTelegramAuth(): Promise<any | null> {
   try {
     const wa = window.Telegram?.WebApp;
-    const initData = typeof wa?.initData === 'string' ? wa.initData : '';
-    const user = wa?.initDataUnsafe?.user || null;
-    if (!initData && !user?.id) return null;
-    if (user?.id) {
-      try {
-        localStorage.setItem('rpl_client_uid', `tg_${user.id}`);
-      } catch {}
-    }
-    const res = await B().api('/auth/telegram', { initData, user });
-    if (res?.telegramUser) {
+    const initData = typeof wa?.initData === 'string' ? wa.initData.trim() : '';
+    if (!initData || !initData.includes('hash=')) return null;
+    const res = await B().api('/auth/telegram', { initData });
+    if (res?.verified && res?.telegramUser) {
       window.__TG_USER__ = {
         ...res.telegramUser,
+        verified: true,
         linkedTeamId: res.linkedTeamId || null,
       };
     }

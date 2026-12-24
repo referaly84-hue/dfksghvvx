@@ -478,14 +478,12 @@ async function renderFanAwardsPage(host: HTMLElement, helpers: FanAwardsHelpers)
           if (!adRes?.adProof) {
             return;
           }
-          const tgUser = getTgUserSafe();
           const r = await api("/fan-awards/vote", {
             periodType: UI_PERIOD_TYPE,
             periodKey: UI_PERIOD_KEY,
             category: UI_TAB,
             nomineeId: nomId,
             adProof: adRes.adProof,
-            tgUser,
           });
           if (r?.error) return toast(r.error, true);
           toast(`✅ Голос за «${nomTitle}» учтён!`);
@@ -509,7 +507,7 @@ async function renderFanAwardsPage(host: HTMLElement, helpers: FanAwardsHelpers)
     host.querySelector("#fa_add_btn")?.addEventListener("click", async () => {
       const code = (host.querySelector("#fa_add_code") as HTMLInputElement)?.value.trim();
       if (!code) return toast("Введите код друга", true);
-      const r = await api("/fan-awards/friends/add", { code, tgUser: getTgUserSafe() });
+      const r = await api("/fan-awards/friends/add", { code });
       if (r?.error) return toast(r.error, true);
       toast(r.message || "Друг добавлен!");
       load();
@@ -523,7 +521,7 @@ async function renderFanAwardsPage(host: HTMLElement, helpers: FanAwardsHelpers)
     host.querySelectorAll("[data-fa-add-fr]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const targetKey = (btn as HTMLElement).dataset.faAddFr || "";
-        const r = await api("/fan-awards/friends/add", { targetKey, tgUser: getTgUserSafe() });
+        const r = await api("/fan-awards/friends/add", { targetKey });
         if (r?.error) return toast(r.error, true);
         toast("Добавлено в друзья!");
         load();
@@ -532,7 +530,7 @@ async function renderFanAwardsPage(host: HTMLElement, helpers: FanAwardsHelpers)
     host.querySelectorAll("[data-fa-rm-fr]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const targetKey = (btn as HTMLElement).dataset.faRmFr || "";
-        const r = await api("/fan-awards/friends/remove", { targetKey, tgUser: getTgUserSafe() });
+        const r = await api("/fan-awards/friends/remove", { targetKey });
         if (r?.error) return toast(r.error, true);
         toast("Удалено из друзей");
         load();
