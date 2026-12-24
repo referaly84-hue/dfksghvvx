@@ -2029,28 +2029,45 @@ __srvCtx.app.post("/api/admin/playoffs/run-all", __srvCtx.admin, async (req, res
 });
 __srvCtx.app.post("/api/admin/season/rotate", __srvCtx.admin, async (req, res) => {
   try {
+    const customNext = req.body?.nextSeason ? String(req.body.nextSeason).trim() : void 0;
+    const customStart = req.body?.startDate ? String(req.body.startDate).trim() : void 0;
+    if (customNext && !/^\d{4}\/\d{2}$/.test(customNext)) {
+      return __srvCtx.fail(res, "Некорректный формат сезона (ожидается ГГГГ/ГГ)");
+    }
+    if (customStart && !/^\d{4}-07-\d{2}$/.test(customStart)) {
+      return __srvCtx.fail(res, "По игровому времени сезон можно начинать только в июле.");
+    }
     await __srvCtx.stabilityCtrl?.ensurePreUpdateBackup("season_rotate", `Смена сезона с ${__srvCtx.S()}`);
-    const result = performSeasonRotation(req.body.nextSeason, req.body.startDate, !!req.body.force);
+    const result = performSeasonRotation(customNext, customStart, !!req.body?.force);
     res.json(result);
   } catch (e: any) {
     __srvCtx.fail(res, e.message);
   }
 });
-__srvCtx.app.post("/api/season/switch", async (req, res) => {
-  const target = String(req.body.season || "").trim();
-  const doRotate = !!req.body.rotate || !!req.body.next;
+__srvCtx.app.post("/api/season/switch", __srvCtx.admin, async (req, res) => {
+  const target = String(req.body?.season || "").trim();
+  const doRotate = !!req.body?.rotate || !!req.body?.next;
   if (doRotate) {
     try {
+      const customNext = req.body?.nextSeason ? String(req.body.nextSeason).trim() : void 0;
+      const customStart = req.body?.startDate ? String(req.body.startDate).trim() : void 0;
+      if (customNext && !/^\d{4}\/\d{2}$/.test(customNext)) {
+        return __srvCtx.fail(res, "Некорректный формат сезона (ожидается ГГГГ/ГГ)");
+      }
+      if (customStart && !/^\d{4}-07-\d{2}$/.test(customStart)) {
+        return __srvCtx.fail(res, "По игровому времени сезон можно начинать только в июле.");
+      }
       await __srvCtx.stabilityCtrl?.ensurePreUpdateBackup("season_rotate", `Смена сезона с ${__srvCtx.S()}`);
-      const customNext = req.body.nextSeason ? String(req.body.nextSeason).trim() : void 0;
-      const customStart = req.body.startDate ? String(req.body.startDate).trim() : void 0;
-      const result = performSeasonRotation(customNext, customStart, !!req.body.force);
+      const result = performSeasonRotation(customNext, customStart, !!req.body?.force);
       return res.json({ season: __srvCtx.S(), seasons: getAvailableSeasons(), ...result });
     } catch (e: any) {
       return __srvCtx.fail(res, e.message);
     }
   }
   if (!target) return __srvCtx.fail(res, "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0441\u0435\u0437\u043E\u043D");
+  if (!/^\d{4}\/\d{2}$/.test(target)) {
+    return __srvCtx.fail(res, "Некорректный формат сезона (ожидается ГГГГ/ГГ)");
+  }
   if (!__srvCtx.db.fixtures.some((f) => f.season === target && f.comp === "rpl")) {
     await __srvCtx.stabilityCtrl?.ensurePreUpdateBackup(`season_gen:${target}`, `Создание расписания сезона ${target}`);
   }
