@@ -107,7 +107,7 @@ const __cliCtx: any = {};
     toast: { enumerable: true, configurable: true, get: () => toast }
   });
 
-const S: any = { tok: localStorage.getItem('tok') || '', code: localStorage.getItem('rpl_auth_code') || '', me: null, st: null, es: null, matchCleanup: null, matchToken: 0 };
+const S: any = { tok: localStorage.getItem('tok') || '', me: null, st: null, es: null, matchCleanup: null, matchToken: 0 };
 const $: any = (s: any, r: any = document) => r.querySelector(s);
 window.S = S;
 window.$ = $;
@@ -499,15 +499,8 @@ async function api(p: any, body?: any) {
       }
     } catch {}
   }
-  if (isLogout) {
+  if (isLogout || !isLogin) {
     if (S.tok) headers['x-token'] = S.tok;
-  } else if (!isLogin) {
-    if (S.tok) headers['x-token'] = S.tok;
-    let cachedCode = S.code || '';
-    if (!cachedCode) {
-      try { cachedCode = localStorage.getItem('rpl_auth_code') || ''; } catch {}
-    }
-    if (cachedCode) headers['x-code'] = cachedCode;
   }
 
   const isMonitorSkip = p === '/client-error' || p === '/presence/ping';
@@ -1176,7 +1169,7 @@ async function boot() {
     return;
   }
   S.tok = safeLsGet('tok');
-  S.code = safeLsGet('rpl_auth_code');
+  try { localStorage.removeItem('rpl_auth_code'); } catch {}
   if (S.tok && !__cliCtx.CLUB_TID) {
     __cliCtx.CLUB_TID = safeLsGet('rpl_club_tid');
   }
@@ -1235,36 +1228,6 @@ async function boot() {
     return;
   }
   S.me = S.st.me;
-
-  if (!S.me && S.code) {
-    try {
-      const r = await api('/login', { code: S.code });
-      if (r && r.token) {
-        S.tok = r.token;
-        S.code = r.code || S.code;
-        if (r.teamId && !__cliCtx.CLUB_TID) __cliCtx.CLUB_TID = r.teamId;
-        try {
-          localStorage.setItem('tok', r.token);
-          localStorage.setItem('rpl_auth_code', S.code);
-          if (r.teamId) localStorage.setItem('rpl_club_tid', __cliCtx.CLUB_TID || r.teamId);
-        } catch (e: any) {}
-        S.st = await api(getStateApiUrl());
-        S.me = {
-          role: r.role,
-          teamId: r.teamId || null,
-          teamName: r.teamName || (r.team?.name) || (r.teamId ? __cliCtx.teamName(r.teamId) : null)
-        };
-        if (r.teamId && !__cliCtx.CLUB_TID) __cliCtx.CLUB_TID = r.teamId;
-      }
-    } catch (loginErr: any) {
-      console.warn('Автоматический вход по кэшу не удался:', loginErr);
-      S.code = '';
-      try {
-        localStorage.removeItem('rpl_auth_code');
-        localStorage.removeItem('rpl_club_tid');
-      } catch (e: any) {}
-    }
-  }
 
   if (S.me?.role === 'club' && S.me.teamId) {
     let savedTid = safeLsGet('rpl_club_tid');
@@ -1576,7 +1539,6 @@ function drawChrome() {
       ev.preventDefault();
       const oldTok = S.tok;
       S.tok = '';
-      S.code = '';
       S.me = null;
       if (S.st) {
         S.st.me = null;
@@ -2008,7 +1970,6 @@ async function pgLogin(app?: any) {
     resetBtn.onclick = async () => {
       const oldTok = S.tok;
       S.tok = '';
-      S.code = '';
       S.me = null;
       if (S.st) {
         S.st.me = null;
@@ -2046,7 +2007,6 @@ async function pgLogin(app?: any) {
 
     const prevToken = S.tok;
     S.tok = '';
-    S.code = '';
     S.me = null;
     if (S.st) {
       S.st.me = null;
@@ -2076,7 +2036,6 @@ async function pgLogin(app?: any) {
     }
 
     S.tok = r.token;
-    S.code = r.code || enteredCode;
     const finalTeamName = r.teamName || (r.team?.name) || (r.teamId ? __cliCtx.teamName(r.teamId) : null);
     S.me = {
       role: r.role,
@@ -2089,7 +2048,7 @@ async function pgLogin(app?: any) {
 
     try {
       localStorage.setItem('tok', r.token);
-      localStorage.setItem('rpl_auth_code', S.code);
+      localStorage.removeItem('rpl_auth_code');
       if (r.teamId) localStorage.setItem('rpl_club_tid', r.teamId);
     } catch (x: any) {}
 

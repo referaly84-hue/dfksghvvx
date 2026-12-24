@@ -2116,11 +2116,11 @@ function canManageClubId(me: any, targetTid: string) {
   return false;
 }
 __srvCtx.app.post("/api/login", async (req: any, res: any) => {
-  if (__srvCtx.isAuthRateLimited?.(req)) {
-    return __srvCtx.fail(res, "Слишком много неудачных попыток входа. Попробуйте через 5 минут.", 429);
-  }
   const raw = String(req.body?.code || "").trim();
   const c = __srvCtx.codeKey(raw);
+  if (__srvCtx.isAuthRateLimited?.(req, c)) {
+    return __srvCtx.fail(res, "Слишком много неудачных попыток входа. Попробуйте через 5 минут.", 429);
+  }
   if (!c) return __srvCtx.fail(res, "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u0434");
   syncSecretsFromDisk();
   __srvCtx.ensureTeamCodes();
@@ -2131,13 +2131,13 @@ __srvCtx.app.post("/api/login", async (req: any, res: any) => {
     s = { role: "admin" };
   } else {
     const t = __srvCtx.db.teams.find((t2: any) => t2.code && eq(__srvCtx.codeKey(t2.code), c));
-    if (t) s = { role: "club", teamId: t.id, teamName: t.name, code: t.code };
+    if (t) s = { role: "club", teamId: t.id, teamName: t.name };
   }
   if (!s) {
-    __srvCtx.recordAuthFailure?.(req);
+    __srvCtx.recordAuthFailure?.(req, c);
     return __srvCtx.fail(res, "\u041A\u043E\u0434 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", 401);
   }
-  __srvCtx.clearAuthFailures?.(req);
+  __srvCtx.clearAuthFailures?.(req, c);
   const token = __srvCtx.crypto3.randomBytes(20).toString("hex");
   const sessionObj = { ...s, at: Date.now() };
   if (pgRequired && !pgActive) {
@@ -2160,7 +2160,7 @@ __srvCtx.app.post("/api/login", async (req: any, res: any) => {
     __srvCtx.recordClubActivity(s.teamId, { isLogin: true, immediateSave: !pgActive });
   }
   if (!pgActive) __srvCtx.save(["teams", "sessions", "clubActivity"]);
-  res.json({ token, ...s, team: s.teamId ? __srvCtx.pubTeam(__srvCtx.team(s.teamId), s?.role === "admin") : null, code: s.code || raw });
+  res.json({ token, ...s, team: s.teamId ? __srvCtx.pubTeam(__srvCtx.team(s.teamId), s?.role === "admin") : null });
 });
 __srvCtx.app.post("/api/logout", async (req: any, res: any) => {
   const token = String(req.headers["x-token"] || req.body?.token || "").trim();

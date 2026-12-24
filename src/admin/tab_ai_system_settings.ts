@@ -282,8 +282,7 @@ export async function renderAdminAiSystemSettingsTab(rt: AdminTabRuntime): Promi
       act: __cliCtx.act,
       e: __cliCtx.e,
       toast: __cliCtx.toast,
-      getToken: () => __cliCtx.S.tok || '',
-      getCode: () => __cliCtx.S.code || ''
+      getToken: () => __cliCtx.S.tok || ''
     });
   }
   else if (__cliCtx.AT === 'diagnostics') {

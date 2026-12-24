@@ -628,7 +628,8 @@ registerTmUtilsModule(serverCtx);
 var app = express();
 
 app.disable("x-powered-by");
-app.set("trust proxy", true);
+const trustProxyHopsRaw = Number.parseInt(process.env.TRUST_PROXY_HOPS || "1", 10);
+app.set("trust proxy", Number.isFinite(trustProxyHopsRaw) && trustProxyHopsRaw >= 0 ? trustProxyHopsRaw : 1);
 
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -689,42 +690,89 @@ app.use("/api", (req: any, res, next) => {
 });
 
 const _authFailMap = new Map<string, { count: number; resetAt: number }>();
+const _authCodeFailMap = new Map<string, { count: number; resetAt: number }>();
+let _authGlobalFail = { count: 0, resetAt: 0 };
 const AUTH_FAIL_WINDOW_MS = 5 * 60 * 1000;
 const AUTH_FAIL_MAX = 15;
+const AUTH_CODE_FAIL_MAX = 10;
+const AUTH_GLOBAL_FAIL_MAX = 60;
+const AUTH_FAIL_MAP_MAX = 5000;
 
 function getClientIp(req: any): string {
-  return String(req?.ip || req?.headers?.["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 64) || "unknown";
+  const raw = String(req?.ip || req?.socket?.remoteAddress || "unknown").trim();
+  const normalized = raw.replace(/^::ffff:/i, "").slice(0, 64);
+  return normalized || "unknown";
 }
 
-function isAuthRateLimited(req: any): boolean {
-  const now = Date.now();
-  const rec = _authFailMap.get(getClientIp(req));
+function hashAuthCodeKey(code: any): string {
+  const normalized = String(code || "").trim().toUpperCase();
+  if (!normalized) return "";
+  return crypto3.createHash("sha256").update(normalized).digest("hex").slice(0, 32);
+}
+
+function isBucketLimited(map: Map<string, { count: number; resetAt: number }>, key: string, max: number, now: number): boolean {
+  if (!key) return false;
+  const rec = map.get(key);
   if (!rec) return false;
   if (now > rec.resetAt) {
-    _authFailMap.delete(getClientIp(req));
+    map.delete(key);
     return false;
   }
-  return rec.count >= AUTH_FAIL_MAX;
+  return rec.count >= max;
 }
 
-function recordAuthFailure(req: any) {
-  const now = Date.now();
-  const ip = getClientIp(req);
-  const rec = _authFailMap.get(ip);
+function bumpBucket(map: Map<string, { count: number; resetAt: number }>, key: string, now: number) {
+  if (!key) return;
+  const rec = map.get(key);
   if (!rec || now > rec.resetAt) {
-    _authFailMap.set(ip, { count: 1, resetAt: now + AUTH_FAIL_WINDOW_MS });
+    map.set(key, { count: 1, resetAt: now + AUTH_FAIL_WINDOW_MS });
   } else {
     rec.count++;
   }
-  if (_authFailMap.size > 5000) {
-    for (const [k, v] of _authFailMap) {
-      if (now > v.resetAt) _authFailMap.delete(k);
+  if (map.size > AUTH_FAIL_MAP_MAX) {
+    for (const [k, v] of map) {
+      if (now > v.resetAt) map.delete(k);
+    }
+    if (map.size > AUTH_FAIL_MAP_MAX) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey !== undefined) map.delete(oldestKey);
     }
   }
 }
 
-function clearAuthFailures(req: any) {
+function isAuthRateLimited(req: any, code?: any): boolean {
+  const now = Date.now();
+  if (now > _authGlobalFail.resetAt) {
+    _authGlobalFail = { count: 0, resetAt: now + AUTH_FAIL_WINDOW_MS };
+  } else if (_authGlobalFail.count >= AUTH_GLOBAL_FAIL_MAX) {
+    return true;
+  }
+  if (isBucketLimited(_authFailMap, getClientIp(req), AUTH_FAIL_MAX, now)) {
+    return true;
+  }
+  const codeHash = hashAuthCodeKey(code);
+  if (codeHash && isBucketLimited(_authCodeFailMap, codeHash, AUTH_CODE_FAIL_MAX, now)) {
+    return true;
+  }
+  return false;
+}
+
+function recordAuthFailure(req: any, code?: any) {
+  const now = Date.now();
+  bumpBucket(_authFailMap, getClientIp(req), now);
+  const codeHash = hashAuthCodeKey(code);
+  if (codeHash) bumpBucket(_authCodeFailMap, codeHash, now);
+  if (now > _authGlobalFail.resetAt) {
+    _authGlobalFail = { count: 1, resetAt: now + AUTH_FAIL_WINDOW_MS };
+  } else {
+    _authGlobalFail.count++;
+  }
+}
+
+function clearAuthFailures(req: any, code?: any) {
   _authFailMap.delete(getClientIp(req));
+  const codeHash = hashAuthCodeKey(code);
+  if (codeHash) _authCodeFailMap.delete(codeHash);
 }
 
 function safeCodeEquals(a: any, b: any): boolean {
@@ -748,10 +796,11 @@ app.use(async (req, res, next) => {
   }
   const token = String(req.headers["x-token"] || "").trim();
   const rawCode = req.headers["x-code"] || "";
-  let session = token ? db.sessions[token] : null;
-  if (rawCode && !isAuthRateLimited(req)) {
+  let session = token && db.sessions[token] ? { ...db.sessions[token] } : null;
+  if (session && "code" in session) delete session.code;
+  if (rawCode) {
     const c = __srvCtx.codeKey(rawCode);
-    if (c) {
+    if (c && !isAuthRateLimited(req, c)) {
       __srvCtx.syncSecretsFromDisk();
       __srvCtx.ensureTeamCodes();
       let fromCode = null;
@@ -760,10 +809,10 @@ app.use(async (req, res, next) => {
         fromCode = { role: "admin" };
       } else {
         const t = db.teams.find((t2: any) => t2.code && safeCodeEquals(__srvCtx.codeKey(t2.code), c));
-        if (t) fromCode = { role: "club", teamId: t.id, teamName: t.name, code: t.code };
+        if (t) fromCode = { role: "club", teamId: t.id, teamName: t.name };
       }
       if (fromCode) {
-        clearAuthFailures(req);
+        clearAuthFailures(req, c);
         if (!session || session.role !== fromCode.role || session.teamId !== fromCode.teamId) {
           session = fromCode;
           if (token) {
@@ -778,7 +827,7 @@ app.use(async (req, res, next) => {
           }
         }
       } else {
-        recordAuthFailure(req);
+        recordAuthFailure(req, c);
       }
     }
   }

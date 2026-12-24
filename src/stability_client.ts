@@ -20,7 +20,6 @@ export interface StabilityHelpers {
   e: (s: any) => string;
   toast: (msg: string, err?: boolean) => void;
   getToken: () => string;
-  getCode: () => string;
 }
 
 declare global {
@@ -259,7 +258,7 @@ async function renderAdminStabilityTab(
   helpers: StabilityHelpers
 ) {
   ensureCss();
-  const { api, act, e, toast, getToken, getCode } = helpers;
+  const { api, act, e, toast, getToken } = helpers;
   setHtml(ab, '<div class="panel">Загрузка данных мониторинга и автобэкапов…</div>');
 
   let data: any = null;
@@ -582,9 +581,7 @@ async function renderAdminStabilityTab(
         try {
           const hdrs: Record<string, string> = {};
           const tok = getToken();
-          const code = getCode();
           if (tok) hdrs["x-token"] = tok;
-          if (code) hdrs["x-code"] = code;
           const resp = await fetch(`/api/admin/stability/backups/${encodeURIComponent(id)}/download`, { headers: hdrs });
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const blob = await resp.blob();
@@ -617,9 +614,7 @@ async function renderAdminStabilityTab(
         if (!confirm(`Удалить бэкап ${id}?`)) return;
         const hdrs: Record<string, string> = {};
         const tok = getToken();
-        const code = getCode();
         if (tok) hdrs["x-token"] = tok;
-        if (code) hdrs["x-code"] = code;
         try {
           const resp = await fetch(`/api/admin/stability/backups/${encodeURIComponent(id)}`, { method: "DELETE", headers: hdrs });
           const j = await resp.json().catch(() => ({}));
