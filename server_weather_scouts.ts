@@ -3233,6 +3233,7 @@ var HARDCODED = {
   get openrouterModel() { return String(__srvCtx.readSecretsFile().openrouterModel || process.env.OPENROUTER_MODEL || "openrouter/free").trim(); },
   get databaseUrl() { return String(__srvCtx.readDbUrlFromSecrets() || process.env.DATABASE_URL || process.env.POSTGRES_URL || __srvCtx._pgHardcodedManualUrl || "").trim(); },
   get tgToken() { const t = String(__srvCtx.readSecretsFile().tgToken || "").trim(); return t.includes("\u2022") ? "" : t; },
+  get tgWebhookSecret() { return String(__srvCtx.readSecretsFile().tgWebhookSecret || process.env.TG_WEBHOOK_SECRET || "").trim(); },
   get tgChat() { return String(__srvCtx.readSecretsFile().tgChat || "").trim(); },
   get adminCode() { return __srvCtx.readSecretsFile().adminCode || ""; },
   get workerUrl() { return String(__srvCtx.readSecretsFile().workerUrl || process.env.GEMINI_PROXY_URL || "").trim(); },

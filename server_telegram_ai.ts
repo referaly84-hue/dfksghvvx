@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { Express } from "express";
 import type { ChannelRuleKey } from "./server_channels.ts";
 import { normalizeCoachReputation } from "./scripts/cleanup_staff_officials_core.mjs";
@@ -2454,13 +2455,28 @@ function stopTelegramBotPolling() {
   botPollAbortCtrl = null;
 }
 
+function getTelegramWebhookSecret(): string {
+  const fromEnv = String(process.env.TG_WEBHOOK_SECRET || "").trim();
+  if (fromEnv) return fromEnv;
+  return String(__srvCtx.HARDCODED?.tgWebhookSecret || "").trim();
+}
+
+function timingSafeSecretEqual(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 __srvCtx.app.post("/api/telegram/bot-webhook", async (req: any, res: any) => {
-  const expectedSecret = String(process.env.TG_WEBHOOK_SECRET || "").trim();
-  if (expectedSecret) {
-    const gotSecret = String(req.headers["x-telegram-bot-api-secret-token"] || "").trim();
-    if (gotSecret !== expectedSecret) {
-      return res.status(403).json({ ok: false, error: "Forbidden" });
-    }
+  const expectedSecret = getTelegramWebhookSecret();
+  if (!expectedSecret) {
+    return res.status(503).json({ ok: false, error: "Webhook secret is not configured" });
+  }
+  const gotSecret = String(req.headers?.["x-telegram-bot-api-secret-token"] || "").trim();
+  if (!timingSafeSecretEqual(gotSecret, expectedSecret)) {
+    return res.status(403).json({ ok: false, error: "Forbidden" });
   }
   const upd = req.body;
   if (!upd || typeof upd !== "object" || upd.update_id === undefined) {
@@ -3092,16 +3108,18 @@ __srvCtx.app.post("/api/admin/telegram/unbind-services", __srvCtx.admin, async (
 
   if (doBindSelfWebhook) {
     const rawSiteUrl = String(__srvCtx.db?.settings?.siteUrl || process.env.APP_URL || "").trim().replace(/\/+$/, "");
+    const secret = getTelegramWebhookSecret();
     if (!/^https:\/\//i.test(rawSiteUrl)) {
       errors.push("Для привязки webhook к нашему серверу нужен HTTPS-адрес сайта (APP_URL или Адрес сайта в Настройках).");
+    } else if (!secret) {
+      errors.push("Для привязки webhook необходимо задать секрет TG_WEBHOOK_SECRET (в env) или tgWebhookSecret (в secrets.json).");
     } else {
       const targetUrl = `${rawSiteUrl}/api/telegram/bot-webhook`;
-      const secret = String(process.env.TG_WEBHOOK_SECRET || "").trim();
       const r = await callTelegramBotMethod(token, "setWebhook", {
         url: targetUrl,
         drop_pending_updates: true,
         allowed_updates: ["message", "my_chat_member", "callback_query"],
-        ...(secret ? { secret_token: secret } : {})
+        secret_token: secret
       });
       if (r.ok) {
         actionsApplied.push(`Webhook привязан к нашему серверу (${targetUrl})`);
