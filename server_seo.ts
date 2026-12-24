@@ -1327,7 +1327,7 @@ ${body}
     return next();
   });
 
-  app.get("/api/seo/audit", (req: Request, res: Response) => {
+  app.get("/api/seo/audit", ctx.requireAdmin, (req: Request, res: Response) => {
     const baseUrl = resolveSiteUrl(ctx, req);
     const cfg = getSeoConfig(ctx);
     const sitemapUrls = buildSitemapEntries(ctx, baseUrl);

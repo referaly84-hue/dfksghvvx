@@ -60,8 +60,102 @@ const URL_ATTRS = new Set([
   'data'
 ]);
 
+const BLOCKED_ATTRS = new Set(['srcdoc', 'action', 'formaction', 'form', 'xlink:actuate']);
+
+const CLOBBER_NAMES = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'location',
+  'document',
+  'window',
+  'self',
+  'top',
+  'parent',
+  'frames',
+  'history',
+  'navigator',
+  'origin',
+  'localstorage',
+  'sessionstorage',
+  'indexeddb',
+  'cookie',
+  'domain',
+  'referrer',
+  'body',
+  'head',
+  'scripts',
+  'forms',
+  'links',
+  'images',
+  'anchors',
+  'all',
+  'currentscript',
+  'getelementbyid',
+  'queryselector',
+  'queryselectorall',
+  'createelement',
+  'write',
+  'writeln',
+  'open',
+  'close',
+  'fetch',
+  'eval',
+  'function',
+  'alert',
+  'confirm',
+  'prompt',
+  'settimeout',
+  'setinterval',
+  'addeventlistener',
+  'tok',
+  'token',
+  'auth',
+  'me',
+  's',
+  'app',
+  'api',
+  'submit',
+  'action',
+  'method',
+  'elements',
+  'length',
+  'nodevalue',
+  'innerhtml',
+  'outerhtml',
+  'textcontent',
+  'dataset',
+  'attributes',
+  'parentnode',
+  'childnodes',
+  'firstchild',
+  'lastchild',
+  'nextsibling',
+  'previoussibling',
+  'tostring',
+  'valueof'
+]);
+
+const SVG_URL_FUNC_ATTRS = new Set(['clip-path', 'fill', 'stroke', 'mask', 'filter', 'marker-start', 'marker-mid', 'marker-end']);
+
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i;
-const DANGEROUS_STYLE_RE = /(?:expression\s*\(|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|url\s*\(\s*['"]?\s*(?:javascript|vbscript|data\s*:\s*text\/html))/i;
+const DANGEROUS_STYLE_RE = /(?:expression\s*\(|@import\b|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|behavior\s*:|-moz-binding\s*:)/i;
+const CSS_URL_CALL_RE = /url\s*\(([^)]*)\)/gi;
+
+function hasUnsafeCssUrl(raw: string): boolean {
+  const normalized = String(raw || '').replace(/\\([0-9a-f]{1,6})\s?/gi, (_m, hex) => {
+    const code = Number.parseInt(hex, 16);
+    return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : '';
+  }).replace(/\\(.)/g, '$1');
+  if (DANGEROUS_STYLE_RE.test(normalized)) return true;
+  CSS_URL_CALL_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = CSS_URL_CALL_RE.exec(normalized)) !== null) {
+    const target = String(match[1] || '').trim().replace(/^['"]|['"]$/g, '').trim();
+    if (!target || !target.startsWith('#')) return true;
+  }
+  return false;
+}
 
 const KEY_ATTRS = [
   'data-key',
@@ -123,7 +217,7 @@ function sanitizeNode(node: Node, outDoc: Document, inSvg: boolean): Node | null
   const el = node as Element;
   const tag = el.tagName.toLowerCase();
 
-  if (BLOCKED_TAGS.has(tag) && tag !== 'form') {
+  if (BLOCKED_TAGS.has(tag)) {
     return null;
   }
 
@@ -141,11 +235,24 @@ function sanitizeNode(node: Node, outDoc: Document, inSvg: boolean): Node | null
     const name = attr.name.toLowerCase();
     const val = attr.value;
 
-    if (name.startsWith('on')) continue;
+    if (name.startsWith('on') || BLOCKED_ATTRS.has(name)) continue;
+
+    if (name === 'id' || name === 'name') {
+      const lowered = val.trim().toLowerCase();
+      if (!lowered || CLOBBER_NAMES.has(lowered)) continue;
+      cleanEl.setAttribute(attr.name, val);
+      continue;
+    }
 
     if (name === 'style') {
-      if (DANGEROUS_STYLE_RE.test(val)) continue;
+      if (hasUnsafeCssUrl(val)) continue;
       cleanEl.setAttribute('style', val);
+      continue;
+    }
+
+    if (SVG_URL_FUNC_ATTRS.has(name) && /url\s*\(/i.test(val)) {
+      if (hasUnsafeCssUrl(val)) continue;
+      cleanEl.setAttribute(attr.name, val);
       continue;
     }
 
@@ -175,8 +282,6 @@ function sanitizeNode(node: Node, outDoc: Document, inSvg: boolean): Node | null
       cleanEl.setAttribute('rel', [...relSet].join(' '));
       continue;
     }
-
-    if (name === 'srcdoc') continue;
 
     cleanEl.setAttribute(attr.name, val);
   }

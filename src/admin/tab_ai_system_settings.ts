@@ -725,7 +725,7 @@ export async function renderAdminAiSystemSettingsTab(rt: AdminTabRuntime): Promi
         <a class="small" href="/promo" target="_blank" rel="noopener"><b>Центр продвижения и UTM</b></a>
         <a class="small" href="/compare" target="_blank" rel="noopener">Сравнение</a>
         <a class="small" href="/telegram-football" target="_blank" rel="noopener">Лендинг Telegram</a>
-        <a class="small" href="/api/seo/audit" target="_blank" rel="noopener">SEO-аудит (JSON)</a>
+        <button type="button" class="btn alt sm" id="s_seo_audit_btn">SEO-аудит (JSON)</button>
       </div>
       <div id="s_seo_ping_out" class="muted small" style="margin-top:6px"></div>
     </div>
@@ -1576,6 +1576,22 @@ export async function renderAdminAiSystemSettingsTab(rt: AdminTabRuntime): Promi
         __cliCtx.toast(e?.message || 'Ошибка IndexNow', true);
       } finally {
         seoPingBtn.disabled = false;
+      }
+    };
+    const seoAuditBtn = __cliCtx.$('#s_seo_audit_btn');
+    if (seoAuditBtn) seoAuditBtn.onclick = async () => {
+      const out = __cliCtx.$('#s_seo_ping_out');
+      seoAuditBtn.disabled = true;
+      if (out) out.textContent = 'Загрузка SEO-аудита…';
+      try {
+        const res = await __cliCtx.api('/seo/audit');
+        const json = JSON.stringify(res, null, 2);
+        if (out) setHtml(out, `<pre style="max-height:260px;overflow:auto;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:11.5px;margin:6px 0 0">${__cliCtx.e(json)}</pre>`);
+      } catch (err: any) {
+        if (out) out.textContent = 'Ошибка: ' + (err?.message || 'не удалось загрузить аудит');
+        __cliCtx.toast(err?.message || 'Ошибка SEO-аудита', true);
+      } finally {
+        seoAuditBtn.disabled = false;
       }
     };
   }
