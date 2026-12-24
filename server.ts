@@ -631,10 +631,33 @@ app.disable("x-powered-by");
 const trustProxyHopsRaw = Number.parseInt(process.env.TRUST_PROXY_HOPS || "1", 10);
 app.set("trust proxy", Number.isFinite(trustProxyHopsRaw) && trustProxyHopsRaw >= 0 ? trustProxyHopsRaw : 1);
 
-app.use((_req, res, next) => {
+const CSP_BASE_DIRECTIVES = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+  "script-src 'self' 'unsafe-inline' https://telegram.org https://sad.adsgram.ai https://mc.yandex.ru",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "connect-src 'self' https://api.adsgram.ai https://sad.adsgram.ai https://images.adsgram.ai https://telegram.org https://mc.yandex.ru wss://mc.yandex.ru",
+  "frame-src 'self' https://*.adsgram.ai https://telegram.org https://*.telegram.org",
+  "worker-src 'self' blob:",
+  "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://t.me https://aistudio.google.com https://*.aistudio.google.com"
+];
+
+app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  const fwdProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+  const isHttps = Boolean(req.secure || fwdProto === "https");
+  const csp = isHttps ? [...CSP_BASE_DIRECTIVES, "upgrade-insecure-requests"].join("; ") : CSP_BASE_DIRECTIVES.join("; ");
+  res.setHeader("Content-Security-Policy", csp);
+  if (isHttps) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
   next();
 });
 
