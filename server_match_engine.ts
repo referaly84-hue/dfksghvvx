@@ -4111,22 +4111,28 @@ async function runMatch(id: string, opts: { manual?: boolean } = {}) {
     } catch (e: any) {
       if (!stillValid()) return;
       const rawErrStr = String(e?.message || e);
-      const isLeaked = !!(e?.leaked || /reported\s+as\s+leaked|key\s+was\s+leaked|\bleaked\b/i.test(rawErrStr));
-      const allProvidersBlockedNow = __srvCtx.areAllProvidersAuthBlocked(Date.now());
-      const isTemporaryCooldown = !!e?.temporaryCooldown;
-      const isAuthErr = !!(e?.authInvalid || isLeaked || e?.status === 401 || e?.status === 403);
+      const isSystemUnready = Boolean(
+        e?.systemUnready ||
+        /нет\s+игроков|недостаточно.{0,30}игроков|состав.{0,20}пуст|заявк.{0,20}пуст/i.test(rawErrStr)
+      );
+      const isLeaked = !isSystemUnready && !!(e?.leaked || /reported\s+as\s+leaked|key\s+was\s+leaked|\bleaked\b/i.test(rawErrStr));
+      const allProvidersBlockedNow = !isSystemUnready && __srvCtx.areAllProvidersAuthBlocked(Date.now());
+      const isTemporaryCooldown = !isSystemUnready && !!e?.temporaryCooldown;
+      const isAuthErr = !isSystemUnready && !!(e?.authInvalid || isLeaked || e?.status === 401 || e?.status === 403);
       const isFatalAuth = allProvidersBlockedNow && !isTemporaryCooldown && (isAuthErr || e?.status === 402 || e?.billingInvalid);
-      const isQuotaOrAuth = !!(e?.daily || e?.quotaExhausted || e?.status === 429 || isAuthErr);
-      const errText = isTemporaryCooldown
-        ? "Временная пауза ключей ИИ (лимит запросов / перегрузка). Автоповтор запустится автоматически."
-        : (e?.status === 429 || e?.daily || e?.quotaExhausted)
-          ? "Превышена квота ИИ (429 RESOURCE_EXHAUSTED). Повторный запрос выполнится автоматически."
-          : isAuthErr
-            ? (isLeaked
-                ? "API-ключ заблокирован как скомпрометированный (403 PERMISSION_DENIED: leaked). Замените ключ в настройках."
-                : "Ошибка API-ключа ИИ (401/403). Проверьте ключи в secrets.json или в настройках администратора.")
-            : __srvCtx.extractReadableGeminiMessage(rawErrStr);
-      if (isQuotaOrAuth) {
+      const isQuotaOrAuth = !isSystemUnready && !isTemporaryCooldown && !!(e?.daily || e?.quotaExhausted || e?.status === 429 || isAuthErr);
+      const errText = isSystemUnready
+        ? __srvCtx.extractReadableGeminiMessage(rawErrStr)
+        : isTemporaryCooldown
+          ? "Временная пауза ключей ИИ (лимит запросов / перегрузка). Автоповтор запустится автоматически."
+          : (e?.status === 429 || e?.daily || e?.quotaExhausted)
+            ? "Превышена квота ИИ (429 RESOURCE_EXHAUSTED). Повторный запрос выполнится автоматически."
+            : isAuthErr
+              ? (isLeaked
+                  ? "API-ключ заблокирован как скомпрометированный (403 PERMISSION_DENIED: leaked). Замените ключ в настройках."
+                  : "Ошибка API-ключа ИИ (401/403). Проверьте ключи в secrets.json или в настройках администратора.")
+              : __srvCtx.extractReadableGeminiMessage(rawErrStr);
+      if (isSystemUnready || isQuotaOrAuth || isTemporaryCooldown) {
         console.warn("матч не удалось сгенерировать:", errText);
       } else {
         console.error("матч не удалось сгенерировать:", errText);
@@ -4138,11 +4144,11 @@ async function runMatch(id: string, opts: { manual?: boolean } = {}) {
       f._ownerAt = 0;
       f.err = errText;
       if (!opts.manual) {
-        f.autoRetries = (f.autoRetries || 0) + 1;
-        if (e.noLLM || isFatalAuth || e.systemUnready) {
+        if (isSystemUnready || e.noLLM || isFatalAuth) {
           f.noAuto = true;
           f.autoRetryAt = 0;
         } else {
+          f.autoRetries = (f.autoRetries || 0) + 1;
           f.noAuto = false;
           const backoffMs = e?.retryAfterMs
             ? __srvCtx.clamp(Number(e.retryAfterMs), 12e3, 90e3)
@@ -4159,6 +4165,8 @@ async function runMatch(id: string, opts: { manual?: boolean } = {}) {
         rawError: rawErrStr,
         allProvidersBlocked: allProvidersBlockedNow,
         quotaOrAuth: isQuotaOrAuth,
+        systemUnready: isSystemUnready,
+        temporaryCooldown: isTemporaryCooldown,
       });
     }
   });

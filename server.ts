@@ -1101,6 +1101,7 @@ function runAutoStartTick() {
     console.error("reclaimStaleMatches:", e?.message);
   }
   if (!db?.settings?.auto) return;
+  if (!Array.isArray(db?.players) || db.players.length === 0) return;
   if (__srvCtx.areAllProvidersAuthBlocked()) return;
   try {
     __srvCtx.maybeAutoStartSeasonBreak();
@@ -1111,6 +1112,7 @@ function runAutoStartTick() {
     console.error("auto sync nt/friendly:", e?.message);
   }
   const now = Date.now(), lead = (db.settings.aiLeadSec !== void 0 ? +db.settings.aiLeadSec : 240) * 1e3;
+  let skippedEmptySaved = false;
   for (const f of db.fixtures || []) {
     if (f.season && f.season !== __srvCtx.S()) continue;
     if (__srvCtx.isOwnedByOtherInstance(f)) continue;
@@ -1141,6 +1143,30 @@ function runAutoStartTick() {
       if (homeTm?.nationalForeign) __srvCtx.ensureForeignNationalTeam(homeTm.name, ntType === "u21");
       const awayTm = __srvCtx.team(f.away);
       if (awayTm?.nationalForeign) __srvCtx.ensureForeignNationalTeam(awayTm.name, ntType === "u21");
+    } else if (typeof __srvCtx.squadOf === "function") {
+      const minPlayers = typeof __srvCtx.resolveMinMatchPlayers === "function"
+        ? __srvCtx.resolveMinMatchPlayers(f)
+        : (f?.noRestrictions ? 1 : 11);
+      const hLen = f.home ? __srvCtx.squadOf(f.home).length : 0;
+      const aLen = f.away ? __srvCtx.squadOf(f.away).length : 0;
+      if (hLen < minPlayers || aLen < minPlayers) {
+        const missingTid = hLen < minPlayers ? f.home : f.away;
+        const missingLen = hLen < minPlayers ? hLen : aLen;
+        const missingName = __srvCtx.tn(missingTid);
+        f.noAuto = true;
+        f.autoRetryAt = 0;
+        f.err = missingLen === 0
+          ? `В составе команды «${missingName}» нет игроков для проведения матча.`
+          : `В составе команды «${missingName}» недостаточно игроков для проведения матча (${missingLen} из ${minPlayers}).`;
+        skippedEmptySaved = true;
+        stabilityCtrl?.recordGenerationFailure({
+          fixture: f,
+          errText: f.err,
+          rawError: f.err,
+          systemUnready: true,
+        });
+        continue;
+      }
     }
     if (stabilityCtrl && f.comp !== __srvCtx.FRIENDLY_COMP) {
       const tourKey = `${f.season || __srvCtx.S()}:${f.comp}:${f.round || f.date || "round"}`;
@@ -1149,6 +1175,7 @@ function runAutoStartTick() {
     }
     __srvCtx.enqueue(f.id, false, false);
   }
+  if (skippedEmptySaved) __srvCtx.save("fixtures");
 }
 
 function getPreMatchAlertsCtx(): PreMatchAlertsContext {

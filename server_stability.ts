@@ -291,6 +291,36 @@ export function createStabilityController(ctx: StabilityContext) {
     return { token, chatIds };
   }
 
+  const SQUAD_MISSING_RE = /нет\s+игроков|недостаточно.{0,30}игроков|состав.{0,20}пуст|заявк.{0,20}пуст/i;
+  const TEMP_AI_RE = /временная\s+пауза\s+ключей|high\s+demand|\bUNAVAILABLE\b|лимит\s+запросов\s*\/\s*перегрузка/i;
+  const QUOTA_AUTH_RE = /\b429\b|RESOURCE_EXHAUSTED|quota\s+exceeded|превышена\s+квота|\b401\b|\b403\b|leaked|api[- ]?key/i;
+
+  function reclassifyIncidentIfNeeded(inc: StabilityIncident): boolean {
+    if (!inc || inc.source !== "generation") return false;
+    if (inc.category === "all_ai_keys_blocked" || inc.category === "generation_fallback") return false;
+    const text = `${inc.message || ""} ${inc.details?.raw || ""}`;
+    let changed = false;
+    if (SQUAD_MISSING_RE.test(text)) {
+      if (inc.category !== "squad_missing_players") { inc.category = "squad_missing_players"; changed = true; }
+      if (inc.severity !== "warn") { inc.severity = "warn"; changed = true; }
+      if (inc.title && inc.title.startsWith("Сбой генерации матча:")) {
+        inc.title = inc.title.replace("Сбой генерации матча:", "Недостаточно игроков для матча:");
+        changed = true;
+      }
+      if (inc.fingerprint && inc.fingerprint.startsWith("gen:fail:")) {
+        inc.fingerprint = inc.fingerprint.replace("gen:fail:", "gen:squad:");
+        changed = true;
+      }
+    } else if (TEMP_AI_RE.test(text) && !QUOTA_AUTH_RE.test(text)) {
+      if (inc.category !== "ai_temporary_cooldown") { inc.category = "ai_temporary_cooldown"; changed = true; }
+      if (inc.severity !== "warn") { inc.severity = "warn"; changed = true; }
+    } else if (QUOTA_AUTH_RE.test(text)) {
+      if (inc.category !== "ai_quota_or_auth") { inc.category = "ai_quota_or_auth"; changed = true; }
+      if (inc.severity !== "error") { inc.severity = "error"; changed = true; }
+    }
+    return changed;
+  }
+
   function loadDiskIncidents() {
     if (ctx.disableDiskIO) return;
     try {
@@ -298,6 +328,11 @@ export function createStabilityController(ctx: StabilityContext) {
       const parsed = JSON.parse(fs.readFileSync(incidentsFile, "utf8"));
       if (Array.isArray(parsed?.incidents)) {
         incidents = parsed.incidents.slice(0, MAX_INCIDENTS);
+        let dirty = false;
+        for (const inc of incidents) {
+          if (reclassifyIncidentIfNeeded(inc)) dirty = true;
+        }
+        if (dirty) saveDiskIncidentsSoon();
       }
     } catch {}
   }
@@ -562,7 +597,10 @@ export function createStabilityController(ctx: StabilityContext) {
     let existing = incidents.find((x) => x.fingerprint === fp);
     if (existing) {
       const wasResolved = existing.status === "resolved";
-      if (SEVERITY_RANK[input.severity] > SEVERITY_RANK[existing.severity]) {
+      if (existing.category !== safeCategory) {
+        existing.category = safeCategory;
+        existing.severity = input.severity;
+      } else if (SEVERITY_RANK[input.severity] > SEVERITY_RANK[existing.severity]) {
         existing.severity = input.severity;
       }
       existing.title = safeTitle;
@@ -611,24 +649,61 @@ export function createStabilityController(ctx: StabilityContext) {
     rawError?: string;
     allProvidersBlocked?: boolean;
     quotaOrAuth?: boolean;
+    systemUnready?: boolean;
+    temporaryCooldown?: boolean;
   }) {
     metrics.generation.failed++;
     metrics.generation.lastErrorAt = Date.now();
-    if (opts.allProvidersBlocked) metrics.generation.authBlockedCount++;
     const f = opts.fixture;
     const matchLabel = f ? `${ctx.tn(f.home)} — ${ctx.tn(f.away)}` : "Неизвестный матч";
     const comp = f ? ctx.compName(f.comp) : "";
-    const sev: IncidentSeverity = opts.allProvidersBlocked || !opts.quotaOrAuth ? "critical" : "error";
-    const category = opts.allProvidersBlocked ? "all_ai_keys_blocked" : opts.quotaOrAuth ? "ai_quota_or_auth" : "generation_failed";
+    const combinedText = `${opts.errText || ""} ${opts.rawError || ""}`;
+    const isSquadMissing = Boolean(opts.systemUnready || SQUAD_MISSING_RE.test(combinedText));
+    const isAllBlocked = !isSquadMissing && Boolean(opts.allProvidersBlocked);
+    const isTempCooldown = !isSquadMissing && !isAllBlocked && Boolean(opts.temporaryCooldown || (TEMP_AI_RE.test(combinedText) && !QUOTA_AUTH_RE.test(combinedText)));
+    const isQuotaOrAuth = !isSquadMissing && !isAllBlocked && !isTempCooldown && Boolean(opts.quotaOrAuth || QUOTA_AUTH_RE.test(combinedText));
+
+    if (isAllBlocked) metrics.generation.authBlockedCount++;
+
+    const sev: IncidentSeverity = isSquadMissing
+      ? "warn"
+      : isAllBlocked
+        ? "critical"
+        : isTempCooldown
+          ? "warn"
+          : "error";
+    const category = isSquadMissing
+      ? "squad_missing_players"
+      : isAllBlocked
+        ? "all_ai_keys_blocked"
+        : isTempCooldown
+          ? "ai_temporary_cooldown"
+          : isQuotaOrAuth
+            ? "ai_quota_or_auth"
+            : "generation_failed";
+    const title = isSquadMissing
+      ? `Недостаточно игроков для матча: ${matchLabel}`
+      : isAllBlocked
+        ? "Все ключи нейросети заблокированы"
+        : isTempCooldown
+          ? `Временная пауза ИИ: ${matchLabel}`
+          : isQuotaOrAuth
+            ? `Квота / доступ к ИИ: ${matchLabel}`
+            : `Сбой генерации матча: ${matchLabel}`;
+    const fpPrefix = isSquadMissing
+      ? "gen:squad"
+      : isTempCooldown
+        ? "gen:cooldown"
+        : isQuotaOrAuth
+          ? "gen:quota"
+          : "gen:fail";
     recordIncident({
       severity: sev,
       source: "generation",
       category,
-      title: opts.allProvidersBlocked
-        ? "Все ключи нейросети заблокированы"
-        : `Сбой генерации матча: ${matchLabel}`,
+      title,
       message: opts.errText || opts.rawError || "Не удалось сгенерировать матч",
-      fingerprint: opts.allProvidersBlocked ? "gen:all_ai_keys_blocked" : `gen:fail:${f?.id || safeSlug(opts.errText)}`,
+      fingerprint: isAllBlocked ? "gen:all_ai_keys_blocked" : `${fpPrefix}:${f?.id || safeSlug(opts.errText)}`,
       details: {
         fixtureId: f?.id || "",
         fixtureLabel: matchLabel,

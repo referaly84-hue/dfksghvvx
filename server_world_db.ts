@@ -530,7 +530,7 @@ function seed() {
       secPerMin: 4,
       breakSec: 20,
       chunks: 2,
-      auto: true,
+      auto: false,
       aiLeadSec: 240,
       maxAiCalls: 12,
       techDefeat: true,
