@@ -886,8 +886,42 @@ app.use(async (req, res, next) => {
   }
   const token = String(req.headers["x-token"] || "").trim();
   const rawCode = req.headers["x-code"] || "";
-  let session = token && db.sessions[token] ? { ...db.sessions[token] } : null;
-  if (session && "code" in session) delete session.code;
+  const now = Date.now();
+  const rawSess = token && db.sessions && Object.prototype.hasOwnProperty.call(db.sessions, token) ? db.sessions[token] : null;
+  let session: any = null;
+  if (rawSess) {
+    if (__srvCtx.isSessionExpired?.(rawSess, now)) {
+      delete db.sessions[token];
+      if (__srvCtx.pgActive) {
+        void __srvCtx.pgDeleteSession?.(token).catch((e: any) => {
+          console.warn("PostgreSQL: ошибка удаления истёкшей сессии:", e?.message || e);
+        });
+      } else {
+        __srvCtx.save("sessions");
+      }
+    } else {
+      session = { ...rawSess };
+      if ("code" in session) delete session.code;
+      const lastAt = Number(rawSess.at || 0);
+      const refreshInterval = Number(__srvCtx.SESSION_REFRESH_INTERVAL_MS || 5 * 60 * 1000);
+      if (!rawCode && now - lastAt >= refreshInterval) {
+        const createdAtRaw = Number(rawSess.createdAt);
+        const createdAt = Number.isFinite(createdAtRaw) && createdAtRaw > 0 ? createdAtRaw : lastAt;
+        const refreshed = { ...rawSess, at: now, createdAt };
+        delete refreshed.code;
+        db.sessions[token] = refreshed;
+        session.at = now;
+        session.createdAt = createdAt;
+        if (__srvCtx.pgActive) {
+          void __srvCtx.pgSaveSession(token, refreshed).catch((e: any) => {
+            console.warn("PostgreSQL: ошибка продления сессии:", e?.message || e);
+          });
+        } else {
+          __srvCtx.save("sessions");
+        }
+      }
+    }
+  }
   if (rawCode) {
     const c = __srvCtx.codeKey(rawCode);
     if (c && !isAuthRateLimited(req, c)) {
@@ -906,7 +940,7 @@ app.use(async (req, res, next) => {
         if (!session || session.role !== fromCode.role || session.teamId !== fromCode.teamId) {
           session = fromCode;
           if (token) {
-            const nextSess = { ...session, at: Date.now() };
+            const nextSess = { ...session, at: now, createdAt: now };
             try {
               if (__srvCtx.pgActive) await __srvCtx.pgSaveSession(token, nextSess);
               db.sessions[token] = nextSess;
@@ -1402,6 +1436,9 @@ async function startBackgroundWorkers() {
   scheduleWorkerInterval(checkPreMatchTgAlertsTick, PREMATCH_ALERT_CHECK_INTERVAL_MS);
   scheduleWorkerTimeout(runPeriodicDbIntegrityWatchdog, DB_INTEGRITY_INITIAL_DELAY_MS);
   scheduleWorkerInterval(runPeriodicDbIntegrityWatchdog, DB_INTEGRITY_INTERVAL_MS);
+  scheduleWorkerInterval(() => {
+    void __srvCtx.pruneAndPersistExpiredSessions?.();
+  }, Number(__srvCtx.SESSION_PRUNE_INTERVAL_MS || 36e5));
 
   stabilityCtrl?.startWatchdog();
   startCampsInviteSweep(getCampsCtx());

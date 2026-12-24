@@ -520,6 +520,7 @@ __srvCtx.app.get("/api/admin/participants", __srvCtx.admin, (_req, res) => {
 
   const sessionMap = new Map<string, { count: number; lastAt: number }>();
   for (const sess of Object.values(__srvCtx.db.sessions || {}) as any[]) {
+    if (__srvCtx.isSessionExpired?.(sess, now)) continue;
     if (sess?.role === "club" && sess.teamId) {
       const cur = sessionMap.get(sess.teamId) || { count: 0, lastAt: 0 };
       cur.count += 1;
@@ -729,6 +730,7 @@ __srvCtx.app.get("/api/admin/users-rating", __srvCtx.admin, (_req, res) => {
 
   const sessionMap = new Map<string, { count: number; lastAt: number }>();
   for (const sess of Object.values(__srvCtx.db.sessions || {}) as any[]) {
+    if (__srvCtx.isSessionExpired?.(sess, now)) continue;
     if (sess?.role === "club" && sess.teamId) {
       const cur = sessionMap.get(sess.teamId) || { count: 0, lastAt: 0 };
       cur.count += 1;

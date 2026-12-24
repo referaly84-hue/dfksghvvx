@@ -427,6 +427,14 @@ export interface ServerContext {
   pgCommitLineupTx?: (opts: any) => Promise<any>;
   pgSaveSession: (token: string, session: any) => Promise<boolean>;
   pgDeleteSession?: (token: string) => Promise<boolean>;
+  pgDeleteSessionsByTokens?: (tokens: string[]) => Promise<number>;
+  SESSION_PRUNE_INTERVAL_MS?: number;
+  SESSION_REFRESH_INTERVAL_MS?: number;
+  getSessionExpiresAt?: (sess: any) => number;
+  getSessionLimits?: (role: any) => { idleMs: number; maxMs: number };
+  isSessionExpired?: (sess: any, now?: number) => boolean;
+  pruneExpiredSessions?: (sessions: Record<string, any> | null | undefined, now?: number) => { removedTokens: string[]; removedCount: number };
+  pruneAndPersistExpiredSessions?: (now?: number) => Promise<number>;
   pgDeleteMatch: (id: string) => any;
   pgFetchMatch: (id: string) => Promise<MatchRecord | null>;
   pgLoadMatchesByIds: (ids: string[]) => Promise<Map<string, MatchRecord>>;

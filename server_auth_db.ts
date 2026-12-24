@@ -51,6 +51,14 @@ export function registerAuthDbModule(app: Express, __srvCtx: any) {
     readDbUrlFromSecrets: { enumerable: true, configurable: true, get: () => readDbUrlFromSecrets },
     readSecretsFile: { enumerable: true, configurable: true, get: () => readSecretsFile },
     rowsOf: { enumerable: true, configurable: true, get: () => rowsOf },
+    SESSION_PRUNE_INTERVAL_MS: { enumerable: true, configurable: true, get: () => SESSION_PRUNE_INTERVAL_MS },
+    SESSION_REFRESH_INTERVAL_MS: { enumerable: true, configurable: true, get: () => SESSION_REFRESH_INTERVAL_MS },
+    getSessionExpiresAt: { enumerable: true, configurable: true, get: () => getSessionExpiresAt },
+    getSessionLimits: { enumerable: true, configurable: true, get: () => getSessionLimits },
+    isSessionExpired: { enumerable: true, configurable: true, get: () => isSessionExpired },
+    pgDeleteSessionsByTokens: { enumerable: true, configurable: true, get: () => pgDeleteSessionsByTokens },
+    pruneAndPersistExpiredSessions: { enumerable: true, configurable: true, get: () => pruneAndPersistExpiredSessions },
+    pruneExpiredSessions: { enumerable: true, configurable: true, get: () => pruneExpiredSessions },
     saveSecretsFile: { enumerable: true, configurable: true, get: () => saveSecretsFile },
     syncDatabaseWithSecretsIfChanged: { enumerable: true, configurable: true, get: () => syncDatabaseWithSecretsIfChanged },
     syncSecretsFromDisk: { enumerable: true, configurable: true, get: () => syncSecretsFromDisk },
@@ -1202,6 +1210,83 @@ async function pgClearAiHistory() {
     console.error("PostgreSQL: очистка ai_history:", e?.message || e);
   }
 }
+var HOUR_MS = 60 * 60 * 1000;
+var SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+var SESSION_PRUNE_INTERVAL_MS = HOUR_MS;
+function parseSessionTtlHours(raw: any, fallbackHours: number, minHours = 1, maxHours = 24 * 365): number {
+  const n = Number(raw);
+  const hours = Number.isFinite(n) && n >= minHours && n <= maxHours ? n : fallbackHours;
+  return Math.round(hours * HOUR_MS);
+}
+function getSessionLimits(role: any): { idleMs: number; maxMs: number } {
+  if (role === "admin") {
+    const idleMs = parseSessionTtlHours(process.env.ADMIN_SESSION_IDLE_HOURS, 24, 0.25, 24 * 30);
+    const maxMs = Math.max(idleMs, parseSessionTtlHours(process.env.ADMIN_SESSION_MAX_HOURS, 24 * 7, 1, 24 * 90));
+    return { idleMs, maxMs };
+  }
+  const idleMs = parseSessionTtlHours(process.env.CLUB_SESSION_IDLE_HOURS, 24 * 7, 0.5, 24 * 90);
+  const maxMs = Math.max(idleMs, parseSessionTtlHours(process.env.CLUB_SESSION_MAX_HOURS, 24 * 30, 1, 24 * 365));
+  return { idleMs, maxMs };
+}
+function isSessionExpired(sess: any, now = Date.now()): boolean {
+  if (!sess || typeof sess !== "object") return true;
+  const at = Number(sess.at);
+  if (!Number.isFinite(at) || at <= 0) return true;
+  const { idleMs, maxMs } = getSessionLimits(sess.role);
+  if (now - at >= idleMs) return true;
+  if (sess.createdAt !== undefined && sess.createdAt !== null) {
+    const createdAt = Number(sess.createdAt);
+    if (!Number.isFinite(createdAt) || createdAt <= 0) return true;
+    if (now - createdAt >= maxMs) return true;
+  } else if (now - at >= maxMs) {
+    return true;
+  }
+  return false;
+}
+function getSessionExpiresAt(sess: any): number {
+  const at = Number(sess?.at || 0);
+  if (!Number.isFinite(at) || at <= 0) return 0;
+  const createdAtRaw = Number(sess?.createdAt);
+  const createdAt = Number.isFinite(createdAtRaw) && createdAtRaw > 0 ? createdAtRaw : at;
+  const { idleMs, maxMs } = getSessionLimits(sess?.role);
+  return Math.min(at + idleMs, createdAt + maxMs);
+}
+function pruneExpiredSessions(sessions: Record<string, any> | null | undefined, now = Date.now()): { removedTokens: string[]; removedCount: number } {
+  const removedTokens: string[] = [];
+  if (!sessions || typeof sessions !== "object") return { removedTokens, removedCount: 0 };
+  for (const [token, sess] of Object.entries(sessions)) {
+    if (isSessionExpired(sess, now)) {
+      delete sessions[token];
+      removedTokens.push(token);
+    }
+  }
+  return { removedTokens, removedCount: removedTokens.length };
+}
+async function pgDeleteSessionsByTokens(tokens: string[]): Promise<number> {
+  if (!pgActive || !Array.isArray(tokens) || !tokens.length) return 0;
+  let deleted = 0;
+  for (let i = 0; i < tokens.length; i += CHUNK_ROWS) {
+    const chunk = tokens.slice(i, i + CHUNK_ROWS);
+    await q(`DELETE FROM sessions WHERE token = ANY($1::text[])`, [chunk]);
+    deleted += chunk.length;
+  }
+  return deleted;
+}
+async function pruneAndPersistExpiredSessions(now = Date.now()): Promise<number> {
+  const sessions = __srvCtx.db?.sessions;
+  const { removedTokens, removedCount } = pruneExpiredSessions(sessions, now);
+  if (!removedCount) return 0;
+  if (pgActive) {
+    try {
+      await pgDeleteSessionsByTokens(removedTokens);
+    } catch (e: any) {
+      console.warn("PostgreSQL: ошибка очистки истёкших сессий:", e?.message || e);
+    }
+  } else {
+    __srvCtx.save("sessions");
+  }
+  return removedCount;
+}
 async function pgLoadSessions() {
   const out: Record<string, any> = {};
   const r = await q(`SELECT token, data FROM sessions`);
@@ -2156,7 +2241,8 @@ __srvCtx.app.post("/api/login", async (req: any, res: any) => {
   }
   __srvCtx.clearAuthFailures?.(req, c);
   const token = __srvCtx.crypto3.randomBytes(20).toString("hex");
-  const sessionObj = { ...s, at: Date.now() };
+  const now = Date.now();
+  const sessionObj = { ...s, at: now, createdAt: now };
   if (pgRequired && !pgActive) {
     return __srvCtx.fail(res, "База данных PostgreSQL временно недоступна — вход отложен, повторите позже.", 503);
   }
@@ -2169,6 +2255,13 @@ __srvCtx.app.post("/api/login", async (req: any, res: any) => {
     __srvCtx.stabilityCtrl?.recordDatabaseError("PostgreSQL pgSaveSession(login)", e);
     return __srvCtx.fail(res, "Не удалось сохранить сессию в PostgreSQL. Повторите вход через пару секунд.", 503);
   }
+  __srvCtx.db.sessions = __srvCtx.db.sessions && typeof __srvCtx.db.sessions === "object" ? __srvCtx.db.sessions : {};
+  const pruned = pruneExpiredSessions(__srvCtx.db.sessions, now);
+  if (pgActive && pruned.removedCount > 0) {
+    void pgDeleteSessionsByTokens(pruned.removedTokens).catch((e: any) => {
+      console.warn("PostgreSQL: ошибка фоновой очистки истёкших сессий при входе:", e?.message || e);
+    });
+  }
   __srvCtx.db.sessions[token] = sessionObj;
   if (s.role === "club" && s.teamId) {
     const loggedTeam = __srvCtx.team(s.teamId);
@@ -2177,11 +2270,16 @@ __srvCtx.app.post("/api/login", async (req: any, res: any) => {
     __srvCtx.recordClubActivity(s.teamId, { isLogin: true, immediateSave: !pgActive });
   }
   if (!pgActive) __srvCtx.save(["teams", "sessions", "clubActivity"]);
-  res.json({ token, ...s, team: s.teamId ? __srvCtx.pubTeam(__srvCtx.team(s.teamId), s?.role === "admin") : null });
+  res.json({
+    token,
+    expiresAt: getSessionExpiresAt(sessionObj),
+    ...s,
+    team: s.teamId ? __srvCtx.pubTeam(__srvCtx.team(s.teamId), s?.role === "admin") : null
+  });
 });
 __srvCtx.app.post("/api/logout", async (req: any, res: any) => {
   const token = String(req.headers["x-token"] || req.body?.token || "").trim();
-  if (token && __srvCtx.db.sessions[token]) {
+  if (token && __srvCtx.db.sessions && Object.prototype.hasOwnProperty.call(__srvCtx.db.sessions, token)) {
     if (pgActive) {
       try {
         await __srvCtx.pgDeleteSession(token);
@@ -2857,6 +2955,15 @@ async function initOrReloadDatabaseStorage(opts: { isBoot?: boolean; preserveTok
           : [];
         for (const [id, m] of await pgLoadMatchesByIds(activeMatchIds)) __srvCtx.setMatchCache(id, m);
         pgSessions = await pgLoadSessions();
+        const prunedPg = pruneExpiredSessions(pgSessions);
+        if (prunedPg.removedCount > 0) {
+          try {
+            await pgDeleteSessionsByTokens(prunedPg.removedTokens);
+            console.log(`PostgreSQL: очищено истёкших сессий при загрузке: ${prunedPg.removedCount}`);
+          } catch (e: any) {
+            console.warn("PostgreSQL: не удалось удалить истёкшие сессии при загрузке:", e?.message || e);
+          }
+        }
       }
       __srvCtx.pgCodes = await __srvCtx.pgLoadCodes();
       if (!__srvCtx.pgCodes.admin && !Object.keys(__srvCtx.pgCodes.clubs).length) {
@@ -2875,8 +2982,15 @@ async function initOrReloadDatabaseStorage(opts: { isBoot?: boolean; preserveTok
     if (usePg) {
       __srvCtx.db.sessions = pgSessions;
       __srvCtx.pgSyncCodes(__srvCtx.codeReg);
+    } else {
+      __srvCtx.db.sessions = __srvCtx.db.sessions && typeof __srvCtx.db.sessions === "object" ? __srvCtx.db.sessions : {};
+      const prunedFile = pruneExpiredSessions(__srvCtx.db.sessions);
+      if (prunedFile.removedCount > 0) {
+        console.log(`Сессии: очищено истёкших при загрузке: ${prunedFile.removedCount}`);
+        __srvCtx.save("sessions");
+      }
     }
-    if (opts.preserveToken && opts.preserveSession) {
+    if (opts.preserveToken && opts.preserveSession && !isSessionExpired(opts.preserveSession)) {
       __srvCtx.db.sessions = __srvCtx.db.sessions || {};
       __srvCtx.db.sessions[opts.preserveToken] = opts.preserveSession;
       if (usePg) {

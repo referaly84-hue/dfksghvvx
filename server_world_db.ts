@@ -1589,7 +1589,9 @@ function ntCalledUpTypeOn(pid: any, date: any) {
 function hasOwnerSignal(tid: string): boolean {
   if (!tid || !__srvCtx.db) return false;
   if (Number(__srvCtx.db.clubActivity?.[tid]?.lastLoginAt || 0) > 0) return true;
+  const now = Date.now();
   for (const sess of Object.values(__srvCtx.db.sessions || {}) as any[]) {
+    if (__srvCtx.isSessionExpired?.(sess, now)) continue;
     if (sess?.role === "club" && sess.teamId === tid) return true;
   }
   for (const linkedTid of Object.values(__srvCtx.db.telegramClubLinks || {}) as any[]) {
